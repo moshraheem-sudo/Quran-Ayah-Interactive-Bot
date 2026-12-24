@@ -2,8 +2,8 @@ name: Publish Quran Ayah to Telegram
 
 on:
   schedule:
-    # One verse every two hours. Change this cron to adjust the publishing rhythm.
-    - cron: "0 */2 * * *"
+    # One verse every 10 minutes (matching IraqWorldNews_Bot rhythm). Change this cron to adjust.
+    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       surah:
@@ -14,6 +14,11 @@ on:
         description: "Optional ayah number (must be supplied with surah)"
         required: false
         type: string
+      dry_run:
+        description: "Generate the card and verify APIs/audio without sending to Telegram"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -27,28 +32,58 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Check Telegram configuration
+        id: config
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            if [ "$EVENT_NAME" = "schedule" ]; then
+              echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set yet. Skipping scheduled run until secrets are configured."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID repository secrets. Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
+        if: steps.config.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Set up Python
+        if: steps.config.outputs.ready == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
 
       - name: Install Arabic fonts
+        if: steps.config.outputs.ready == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-noto-core
 
       - name: Install dependencies
+        if: steps.config.outputs.ready == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Publish one ayah
+        if: steps.config.outputs.ready == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -57,18 +92,32 @@ jobs:
           QURAN_EDITION: quran-uthmani
           MANUAL_SURAH: ${{ inputs.surah }}
           MANUAL_AYAH: ${{ inputs.ayah }}
+          DRY_RUN: ${{ steps.config.outputs.dry_run }}
         run: |
+          EXTRA_ARGS=""
+          if [ "$DRY_RUN" = "true" ]; then
+            EXTRA_ARGS="--dry-run"
+          fi
           if [ -n "$MANUAL_SURAH" ] || [ -n "$MANUAL_AYAH" ]; then
             if [ -z "$MANUAL_SURAH" ] || [ -z "$MANUAL_AYAH" ]; then
               echo "Both surah and ayah inputs are required for a manual post."
               exit 1
             fi
-            python -m bot.publisher --surah "$MANUAL_SURAH" --ayah "$MANUAL_AYAH"
+            python -m bot.publisher $EXTRA_ARGS --surah "$MANUAL_SURAH" --ayah "$MANUAL_AYAH"
           else
-            python -m bot.publisher
+            python -m bot.publisher $EXTRA_ARGS
           fi
 
+      - name: Upload dry-run card preview
+        if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ayah-card-preview
+          path: build/ayah-card-preview.png
+          if-no-files-found: error
+
       - name: Commit publishing cursor
+        if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

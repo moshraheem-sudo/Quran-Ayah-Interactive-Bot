@@ -11,7 +11,7 @@
 - ينشئ بطاقة قرآنية عربية بخلفية زمردية وإطار زخرفي واسم السورة ورقم الآية واسم القارئ.
 - يرسل الصورة أولاً، ثم النص كاملاً عند الحاجة، ثم الصوت كردّ مرتبط بالمنشور. في الآيات الطويلة قد تعرض البطاقة مقتطفاً بصرياً منسقاً، بينما يُرسل النص القرآني كاملاً في رسالة مستقلة مرتبطة بالصورة.
 - يحفظ موضع النشر في `data/state.json`، ولا يتقدم إلى الآية التالية إلا بعد نجاح إرسال الصورة والنص والصوت.
-- يمنع التشغيل المتزامن عبر GitHub Actions، ويتيح التشغيل التلقائي كل ساعتين والتشغيل اليدوي.
+- يمنع التشغيل المتزامن عبر GitHub Actions، ويتيح التشغيل التلقائي **كل 10 دقائق** والتشغيل اليدوي (`workflow_dispatch`) مع وضع تجربة `dry_run`.
 
 ## مصادر البيانات والصوت
 
@@ -23,18 +23,17 @@
 
 ## الإعداد على GitHub
 
-1. أنشئ مستودعاً جديداً باسم `Quran-Ayah-Publisher` وارفع إليه محتويات هذا المشروع.
-2. أنشئ بوتاً من [@BotFather](https://t.me/BotFather)، وأضفه مشرفاً إلى قناة تيليغرام مع صلاحية **Post Messages**.
-3. افتح **Settings → Secrets and variables → Actions → New repository secret** وأضف:
+1. أنشئ بوتاً من [@BotFather](https://t.me/BotFather)، وأضفه مشرفاً إلى قناة تيليغرام مع صلاحية **Post Messages**.
+2. في مستودع [`Quran-Ayah-Telegram-Bot`](https://github.com/moshraheem-sudo/Quran-Ayah-Telegram-Bot) افتح **Settings → Secrets and variables → Actions → New repository secret** وأضف:
 
    | Secret | القيمة |
    |---|---|
    | `TELEGRAM_BOT_TOKEN` | رمز البوت من BotFather |
-   | `TELEGRAM_CHAT_ID` | `@ChannelUsername` للقناة العامة، أو المعرّف الرقمي للقناة الخاصة |
+   | `TELEGRAM_CHAT_ID` | `@ChannelUsername` للقناة العامة، أو المعرّف الرقمي `-100...` للقناة الخاصة |
 
-4. (اختياري) من **Settings → Secrets and variables → Actions → Variables** أضف `RECITER_ID` لتغيير القارئ. الافتراضي `alafasy_128`.
-5. من **Settings → Actions → General → Workflow permissions** فعّل **Read and write permissions** حتى يحفظ GitHub Actions موضع الآية في `data/state.json`.
-6. افتح **Actions → Publish Quran Ayah to Telegram → Run workflow** لتجربة أول نشر. بعد ذلك يعمل تلقائياً كل ساعتين.
+3. (اختياري) من **Settings → Secrets and variables → Actions → Variables** أضف `RECITER_ID` لتغيير القارئ. الافتراضي `alafasy_128`.
+4. صلاحية **Read and write permissions** مفعّلة في **Settings → Actions → General → Workflow permissions** حتى يحفظ GitHub Actions موضع الآية في `data/state.json`.
+5. افتح **Actions → Publish Quran Ayah to Telegram → Run workflow** لتجربة أول نشر (يمكن تفعيل خيار `dry_run` للتجربة بدون إرسال إلى تيليغرام). بعد إضافة أسرار تيليغرام سيعمل تلقائياً كل 10 دقائق.
 
 > لا تضع `TELEGRAM_BOT_TOKEN` داخل ملفات المشروع أو في commits. استخدم GitHub Secrets فقط.
 
