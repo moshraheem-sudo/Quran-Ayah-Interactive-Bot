@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 21,
-    "ayah": 85
+    "surah": 10,
+    "ayah": 30
   },
-  "published_count": 86,
+  "published_count": 96,
   "last_published": {
-    "global_number": 2567,
-    "surah": 21,
-    "ayah": 84,
-    "surah_name": "سُورَةُ الأَنبِيَاءِ",
-    "reciter_id": "abdulbasit_murattal_192",
-    "reciter_name": "عبد الباسط عبد الصمد",
+    "global_number": 1393,
+    "surah": 10,
+    "ayah": 29,
+    "surah_name": "سُورَةُ يُونُسَ",
+    "reciter_id": "saood_shuraym_128",
+    "reciter_name": "سعود الشريم",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/021084.mp3",
+    "audio_url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/010029.mp3",
     "message_ids": {
-      "photo_message_id": 172,
-      "text_message_id": 172,
-      "audio_message_id": 173
+      "photo_message_id": 192,
+      "text_message_id": 192,
+      "audio_message_id": 193
     },
-    "published_at_utc": "2026-12-24T22:04:12Z"
+    "published_at_utc": "2026-12-24T22:14:07Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "minshawi_murattal_128",
-  "varied_position": 86,
+  "next_reciter_id": "ali_jaber_64",
+  "varied_position": 96,
   "cycle": 1
 }
