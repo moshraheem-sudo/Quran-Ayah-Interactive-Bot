@@ -465,9 +465,9 @@ def generate_ayah_card(
         _draw_diamond(draw, cx, cy + radius + petal // 2, petal, theme.accent)
         _draw_diamond(draw, cx - radius - petal // 2, cy, petal, theme.accent_soft)
         _draw_diamond(draw, cx + radius + petal // 2, cy, petal, theme.accent_soft)
-        num_font_size = max(14, int(radius * 0.92) - (2 if len(label) >= 3 else 0))
+        num_font_size = max(13, int(radius * (0.68 if len(label) >= 3 else 0.80)))
         num_font = _font(num_font_size, bold=True)
-        draw.text((cx, cy + 1), label, font=num_font, fill=theme.accent, anchor="mm", direction="rtl", language="ar")
+        draw.text((cx, cy), label, font=num_font, fill=theme.accent, anchor="mm", direction="rtl", language="ar")
 
     for idx, line in enumerate(lines):
         is_last_line = idx == len(lines) - 1
@@ -476,7 +476,7 @@ def generate_ayah_card(
         line_h = line_box[3] - line_box[1]
         line_mid_y = y + (line_box[1] + line_box[3]) // 2
         if is_last_line and not line.endswith("..."):
-            medallion_r = max(18, min(28, int(font.size * 0.56)))
+            medallion_r = max(21, min(32, int(font.size * 0.62)))
             gap = 14
             # Shift the last line slightly right so text + medallion remain visually centered together.
             shift = (medallion_r * 2 + gap) // 2
