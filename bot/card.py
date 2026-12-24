@@ -452,16 +452,57 @@ def generate_ayah_card(
     max_bottom = max(idx * line_height + box[3] for idx, box in enumerate(boxes))
     center_y = (panel_top + panel_bottom) // 2
     y = center_y - (min_top + max_bottom) // 2
-    for line in lines:
-        draw.text(
-            (width // 2, y),
-            line,
-            font=font,
-            fill=theme.text,
-            anchor="mt",
-            direction="rtl",
-            language="ar",
-        )
+    def _to_arabic_indic(num: int) -> str:
+        return str(num).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+
+    def _draw_ayah_end_medallion(cx: int, cy: int, radius: int, label: str) -> None:
+        # Subtle ornate rosette: outer ring + inner ring + 4 small cardinal petals + centered Arabic-Indic number.
+        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=theme.panel, outline=theme.accent, width=2)
+        inner_r = max(4, radius - 4)
+        draw.ellipse((cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r), outline=theme.accent_soft, width=1)
+        petal = max(2, radius // 6)
+        _draw_diamond(draw, cx, cy - radius - petal // 2, petal, theme.accent)
+        _draw_diamond(draw, cx, cy + radius + petal // 2, petal, theme.accent)
+        _draw_diamond(draw, cx - radius - petal // 2, cy, petal, theme.accent_soft)
+        _draw_diamond(draw, cx + radius + petal // 2, cy, petal, theme.accent_soft)
+        num_font_size = max(14, int(radius * 0.92) - (2 if len(label) >= 3 else 0))
+        num_font = _font(num_font_size, bold=True)
+        draw.text((cx, cy + 1), label, font=num_font, fill=theme.accent, anchor="mm", direction="rtl", language="ar")
+
+    for idx, line in enumerate(lines):
+        is_last_line = idx == len(lines) - 1
+        line_box = boxes[idx]
+        line_w = line_box[2] - line_box[0]
+        line_h = line_box[3] - line_box[1]
+        line_mid_y = y + (line_box[1] + line_box[3]) // 2
+        if is_last_line and not line.endswith("..."):
+            medallion_r = max(18, min(28, int(font.size * 0.56)))
+            gap = 14
+            # Shift the last line slightly right so text + medallion remain visually centered together.
+            shift = (medallion_r * 2 + gap) // 2
+            text_x = width // 2 + shift
+            max_allowed_left = panel_left + 26 + medallion_r
+            medallion_cx = max(max_allowed_left, text_x - line_w // 2 - gap - medallion_r)
+            draw.text(
+                (text_x, y),
+                line,
+                font=font,
+                fill=theme.text,
+                anchor="mt",
+                direction="rtl",
+                language="ar",
+            )
+            _draw_ayah_end_medallion(medallion_cx, line_mid_y, medallion_r, _to_arabic_indic(ayah.ayah_number))
+        else:
+            draw.text(
+                (width // 2, y),
+                line,
+                font=font,
+                fill=theme.text,
+                anchor="mt",
+                direction="rtl",
+                language="ar",
+            )
         y += line_height
 
     # Compact footer inside safe frame with collision-free spacing between reciter & handle.

@@ -20,14 +20,18 @@ def _escape(value: str) -> str:
     return html.escape(value, quote=True)
 
 
+def _to_arabic_indic(number: int) -> str:
+    return str(number).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+
+
 def format_ayah_caption(ayah: Ayah, reciter_name: str) -> tuple[str, str, bool]:
     """Build (photo_caption, full_text_message, verse_in_caption) with RTL anchoring."""
     rlm = "\u200f"
-    verse_block = f"{rlm}﴿ {_escape(ayah.text)} ﴾"
+    ayah_mark = f" \u06dd{_to_arabic_indic(ayah.ayah_number)}"
+    verse_block = f"{rlm}﴿ {_escape(ayah.text)}{ayah_mark} ﴾"
     meta = f"{rlm}📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>"
     footer = (
         f"{rlm}📢 آيات القرآن الكريم  •  @Ayat_iiq\n"
-        f"{rlm}🤖 بوت القرآن الكريم: @AuataiQ_bot\n"
         f"{rlm}#آيات_القرآن_الكريم"
     )
     full_message = f"{verse_block}\n\n{meta}\n{footer}"
