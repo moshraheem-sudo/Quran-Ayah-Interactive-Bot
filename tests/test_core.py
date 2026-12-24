@@ -172,8 +172,9 @@ class QuranPublisherTests(unittest.TestCase):
         self.assertTrue(inline)
         self.assertEqual(photo_caption, full_msg)
         self.assertIn("\u200f﴿", photo_caption)
-        self.assertIn("مشاري &lt;العفاسي&gt;", photo_caption)
-        self.assertIn("القارئ:", photo_caption)
+        self.assertNotIn("القارئ:", photo_caption)
+        self.assertIn("@Ayat_iiq", photo_caption)
+        self.assertIn("@AuataiQ_bot", photo_caption)
 
         long_ayah = Ayah(282, 2, 282, "أ" * 1050, "سُورَةُ البَقَرَةِ", "Al-Baqara", 286)
         photo_caption, full_msg, inline = format_ayah_caption(long_ayah, "عبد الباسط عبد الصمد")
