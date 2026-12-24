@@ -1,0 +1,234 @@
+[
+  {
+    "id": "abdulbasit",
+    "arabicName": "عبد الباسط عبد الصمد",
+    "englishName": "Abdul Basit Abdus Samad",
+    "country": "مصر",
+    "riwayat": [
+      {
+        "id": "abdulbasit_mujawwad",
+        "label": "المصحف المجود — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/",
+        "fullSurahBaseUrl": "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/"
+      },
+      {
+        "id": "abdulbasit_murattal",
+        "label": "المصحف المرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/",
+        "fullSurahBaseUrl": "https://server7.mp3quran.net/basit/"
+      },
+      {
+        "id": "abdulbasit_warsh",
+        "label": "مرتل — رواية ورش عن نافع",
+        "ayahBaseUrl": "https://everyayah.com/data/warsh/warsh_Abdul_Basit_128kbps/",
+        "fullSurahBaseUrl": "https://server10.mp3quran.net/basit_warsh/"
+      }
+    ]
+  },
+  {
+    "id": "husary",
+    "arabicName": "محمود خليل الحصري",
+    "englishName": "Mahmoud Khalil Al-Husary",
+    "country": "مصر",
+    "riwayat": [
+      {
+        "id": "husary_murattal",
+        "label": "المصحف المرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Husary_128kbps/",
+        "fullSurahBaseUrl": "https://server13.mp3quran.net/husr/"
+      },
+      {
+        "id": "husary_mujawwad",
+        "label": "المصحف المجود — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Husary_128kbps_Mujawwad/",
+        "fullSurahBaseUrl": "https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/"
+      },
+      {
+        "id": "husary_muallim",
+        "label": "المصحف المعلم — تجويد تعليمي",
+        "ayahBaseUrl": "https://everyayah.com/data/Husary_Muallim_128kbps/",
+        "fullSurahBaseUrl": "https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/"
+      }
+    ]
+  },
+  {
+    "id": "minshawi",
+    "arabicName": "محمد صديق المنشاوي",
+    "englishName": "Mohamed Siddiq Al-Minshawi",
+    "country": "مصر",
+    "riwayat": [
+      {
+        "id": "minshawi_murattal",
+        "label": "المصحف المرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Minshawy_Murattal_128kbps/",
+        "fullSurahBaseUrl": "https://server10.mp3quran.net/minsh/"
+      },
+      {
+        "id": "minshawi_mujawwad",
+        "label": "المصحف المجود — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/",
+        "fullSurahBaseUrl": "https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/"
+      },
+      {
+        "id": "minshawi_teacher",
+        "label": "المصحف المعلم — ترديد",
+        "ayahBaseUrl": "https://everyayah.com/data/Minshawy_Teacher_128kbps/",
+        "fullSurahBaseUrl": "https://server10.mp3quran.net/minsh/"
+      }
+    ]
+  },
+  {
+    "id": "alafasy",
+    "arabicName": "مشاري بن راشد العفاسي",
+    "englishName": "Mishary Rashid Alafasy",
+    "country": "الكويت",
+    "riwayat": [
+      {
+        "id": "alafasy_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Alafasy_128kbps/",
+        "fullSurahBaseUrl": "https://server8.mp3quran.net/afs/"
+      }
+    ]
+  },
+  {
+    "id": "maher",
+    "arabicName": "ماهر المعيقلي",
+    "englishName": "Maher Al-Muaiqly",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "maher_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/MaherAlMuaiqly128kbps/",
+        "fullSurahBaseUrl": "https://server12.mp3quran.net/maher/"
+      }
+    ]
+  },
+  {
+    "id": "yasser",
+    "arabicName": "ياسر الدوسري",
+    "englishName": "Yasser Al-Dosari",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "yasser_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/",
+        "fullSurahBaseUrl": "https://server11.mp3quran.net/yasser/"
+      }
+    ]
+  },
+  {
+    "id": "sudais",
+    "arabicName": "عبدالرحمن السديس",
+    "englishName": "Abdurrahman As-Sudais",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "sudais_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/",
+        "fullSurahBaseUrl": "https://server11.mp3quran.net/sds/"
+      }
+    ]
+  },
+  {
+    "id": "shuraym",
+    "arabicName": "سعود الشريم",
+    "englishName": "Saood Ash-Shuraym",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "shuraym_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/",
+        "fullSurahBaseUrl": "https://server7.mp3quran.net/shur/"
+      }
+    ]
+  },
+  {
+    "id": "ghamdi",
+    "arabicName": "سعد الغامدي",
+    "englishName": "Saad Al-Ghamdi",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "ghamdi_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Ghamadi_40kbps/",
+        "fullSurahBaseUrl": "https://server7.mp3quran.net/s_gmd/"
+      }
+    ]
+  },
+  {
+    "id": "fares",
+    "arabicName": "فارس عباد",
+    "englishName": "Fares Abbad",
+    "country": "اليمن",
+    "riwayat": [
+      {
+        "id": "fares_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Fares_Abbad_64kbps/",
+        "fullSurahBaseUrl": "https://server8.mp3quran.net/frs_a/"
+      }
+    ]
+  },
+  {
+    "id": "shatri",
+    "arabicName": "أبو بكر الشاطري",
+    "englishName": "Abu Bakr Al-Shatri",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "shatri_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/",
+        "fullSurahBaseUrl": "https://server11.mp3quran.net/shatri/"
+      }
+    ]
+  },
+  {
+    "id": "ajamy",
+    "arabicName": "أحمد بن علي العجمي",
+    "englishName": "Ahmed Al-Ajamy",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "ajamy_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/ahmed_ibn_ali_al_ajamy_128kbps/",
+        "fullSurahBaseUrl": "https://server10.mp3quran.net/ajm/"
+      }
+    ]
+  },
+  {
+    "id": "mustafa_ismail",
+    "arabicName": "مصطفى إسماعيل",
+    "englishName": "Mustafa Ismail",
+    "country": "مصر",
+    "riwayat": [
+      {
+        "id": "mustafa_murattal",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Mustafa_Ismail_48kbps/",
+        "fullSurahBaseUrl": "https://server8.mp3quran.net/mustafa/"
+      }
+    ]
+  },
+  {
+    "id": "ali_jaber",
+    "arabicName": "علي جابر",
+    "englishName": "Ali Jaber",
+    "country": "السعودية",
+    "riwayat": [
+      {
+        "id": "ali_jaber_hafs",
+        "label": "مرتل — حفص عن عاصم",
+        "ayahBaseUrl": "https://everyayah.com/data/Ali_Jaber_64kbps/",
+        "fullSurahBaseUrl": "https://server11.mp3quran.net/a_jbr/"
+      }
+    ]
+  }
+]

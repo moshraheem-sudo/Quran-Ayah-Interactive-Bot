@@ -113,5 +113,92 @@ class QuranApiClient:
             raise ValueError("Quran API response is missing valid surah metadata")
         return ayah
 
+    def get_surah_list(self) -> list[dict[str, Any]]:
+        """Fetch metadata for all 114 surahs from Al-Quran Cloud."""
+        url = f"{self.api_base}/surah"
+        response = self.session.get(url, timeout=self.timeout)
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") != 200 or not isinstance(payload.get("data"), list):
+            raise ValueError(f"Quran API returned an unexpected surah list: {payload.get('status', payload)}")
+        return payload["data"]
+
+    def get_surah_ayahs(self, surah_number: int) -> tuple[dict[str, Any], list[Ayah]]:
+        """Fetch full surah metadata and all its ayahs in the configured edition."""
+        if not 1 <= surah_number <= 114:
+            raise ValueError("Surah number must be between 1 and 114")
+        edition_path = quote(self.edition, safe=".-_")
+        url = f"{self.api_base}/surah/{surah_number}/{edition_path}"
+        response = self.session.get(url, timeout=self.timeout)
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
+            raise ValueError(f"Quran API returned an unexpected surah response: {payload.get('status', payload)}")
+        data = payload["data"]
+        surah_name = str(data.get("name") or "")
+        surah_english_name = str(data.get("englishName") or "")
+        surah_ayah_count = int(data.get("numberOfAyahs", 0))
+        raw_ayahs = data.get("ayahs") or []
+        ayahs: list[Ayah] = []
+        for item in raw_ayahs:
+            text = str(item.get("text") or "").strip()
+            if not text:
+                continue
+            ayahs.append(
+                Ayah(
+                    global_number=int(item.get("number", 0)),
+                    surah_number=surah_number,
+                    ayah_number=int(item.get("numberInSurah", 0)),
+                    text=text,
+                    surah_name=surah_name,
+                    surah_english_name=surah_english_name,
+                    surah_ayah_count=surah_ayah_count,
+                )
+            )
+        return data, ayahs
+
+    def search_ayahs(self, query: str, limit: int = 10) -> list[Ayah]:
+        """Search Quran text via Al-Quran Cloud using quran-simple-clean for best Arabic matching."""
+        cleaned = query.strip()
+        if not cleaned:
+            return []
+        encoded = quote(cleaned, safe="")
+        url = f"{self.api_base}/search/{encoded}/all/quran-simple-clean"
+        response = self.session.get(url, timeout=self.timeout)
+        if response.status_code == 404:
+            return []
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
+            return []
+        matches = payload["data"].get("matches") or []
+        results: list[Ayah] = []
+        for item in matches[:limit]:
+            surah = item.get("surah") or {}
+            text = str(item.get("text") or "").strip()
+            if not text:
+                continue
+            results.append(
+                Ayah(
+                    global_number=int(item.get("number", 0)),
+                    surah_number=int(surah.get("number", 0)),
+                    ayah_number=int(item.get("numberInSurah", 0)),
+                    text=text,
+                    surah_name=str(surah.get("name") or ""),
+                    surah_english_name=str(surah.get("englishName") or ""),
+                    surah_ayah_count=int(surah.get("numberOfAyahs", 0)),
+                )
+            )
+        return results
+
     def close(self) -> None:
         self.session.close()
+
+
+def build_full_surah_audio_url(base_url: str, surah_number: int) -> str:
+    """Build a standard mp3quran.net full-surah MP3 URL (e.g. .../001.mp3)."""
+    if not 1 <= surah_number <= 114:
+        raise ValueError("Surah number must be between 1 and 114")
+    base = base_url.rstrip("/") + "/"
+    return f"{base}{surah_number:03d}.mp3"
+
