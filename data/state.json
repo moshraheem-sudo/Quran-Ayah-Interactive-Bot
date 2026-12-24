@@ -2,21 +2,25 @@
   "schema_version": 1,
   "next": {
     "surah": 1,
-    "ayah": 2
+    "ayah": 7
   },
-  "published_count": 1,
+  "published_count": 6,
   "last_published": {
-    "global_number": 1,
+    "global_number": 6,
     "surah": 1,
-    "ayah": 1,
+    "ayah": 6,
     "surah_name": "سُورَةُ ٱلْفَاتِحَةِ",
-    "reciter_id": "alafasy_128",
-    "audio_url": "https://everyayah.com/data/Alafasy_128kbps/001001.mp3",
+    "reciter_id": "abu_bakr_shatri_128",
+    "reciter_name": "أبو بكر الشاطري",
+    "theme": "amber",
+    "audio_url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/001006.mp3",
     "message_ids": {
-      "photo_message_id": 2,
-      "text_message_id": 2,
-      "audio_message_id": 3
+      "photo_message_id": 12,
+      "text_message_id": 12,
+      "audio_message_id": 13
     },
-    "published_at_utc": "2026-12-24T19:29:39Z"
-  }
+    "published_at_utc": "2026-12-24T19:59:09Z"
+  },
+  "next_theme_index": 6,
+  "next_reciter_id": "ahmed_ajamy_128"
 }
