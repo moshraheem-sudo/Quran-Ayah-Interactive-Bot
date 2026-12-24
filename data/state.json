@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 36,
-    "ayah": 37
+    "surah": 21,
+    "ayah": 85
   },
-  "published_count": 76,
+  "published_count": 86,
   "last_published": {
-    "global_number": 3741,
-    "surah": 36,
-    "ayah": 36,
-    "surah_name": "سُورَةُ يسٓ",
-    "reciter_id": "saad_ghamdi_40",
-    "reciter_name": "سعد الغامدي",
+    "global_number": 2567,
+    "surah": 21,
+    "ayah": 84,
+    "surah_name": "سُورَةُ الأَنبِيَاءِ",
+    "reciter_id": "abdulbasit_murattal_192",
+    "reciter_name": "عبد الباسط عبد الصمد",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Ghamadi_40kbps/036036.mp3",
+    "audio_url": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/021084.mp3",
     "message_ids": {
-      "photo_message_id": 152,
-      "text_message_id": 152,
-      "audio_message_id": 153
+      "photo_message_id": 172,
+      "text_message_id": 172,
+      "audio_message_id": 173
     },
-    "published_at_utc": "2026-12-24T21:51:28Z"
+    "published_at_utc": "2026-12-24T22:04:12Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "maher_almuaiqly_128",
-  "varied_position": 76,
+  "next_reciter_id": "minshawi_murattal_128",
+  "varied_position": 86,
   "cycle": 1
 }
