@@ -1,6 +1,22 @@
 {
   "schema_version": 1,
-  "next": {"surah": 1, "ayah": 1},
-  "published_count": 0,
-  "last_published": null
+  "next": {
+    "surah": 1,
+    "ayah": 2
+  },
+  "published_count": 1,
+  "last_published": {
+    "global_number": 1,
+    "surah": 1,
+    "ayah": 1,
+    "surah_name": "سُورَةُ ٱلْفَاتِحَةِ",
+    "reciter_id": "alafasy_128",
+    "audio_url": "https://everyayah.com/data/Alafasy_128kbps/001001.mp3",
+    "message_ids": {
+      "photo_message_id": 2,
+      "text_message_id": 2,
+      "audio_message_id": 3
+    },
+    "published_at_utc": "2026-12-24T19:29:39Z"
+  }
 }
