@@ -28,7 +28,7 @@ def format_ayah_caption(ayah: Ayah, reciter_name: str) -> tuple[str, str, bool]:
         f"{rlm}📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>\n"
         f"{rlm}🎙 <i>القارئ: {_escape(reciter_name)}</i>"
     )
-    footer = f"{rlm}#آيات_القرآن_الكريم"
+    footer = f"{rlm}📢 آيات القرآن الكريم  •  @Ayat_iiq\n{rlm}#آيات_القرآن_الكريم"
     full_message = f"{verse_block}\n\n{meta}\n{footer}"
     include_verse_in_caption = len(full_message) <= 980
     photo_caption = full_message if include_verse_in_caption else f"{meta}\n{footer}"
