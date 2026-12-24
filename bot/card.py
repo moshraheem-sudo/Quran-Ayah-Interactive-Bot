@@ -580,18 +580,15 @@ def generate_ayah_card(
             )
         y += line_height
 
-    # Compact footer inside safe frame with collision-free spacing between reciter & handle.
+    # Clean footer inside safe frame (omits reciter name so cards stay reusable for stories).
     footer_y = height - 68
-    clean_reciter = _sanitize_arabic_ui_text(reciter_name)
-    right_label = f"تلاوة القارئ: {clean_reciter}"
-    left_label = "رواية حفص عن عاصم"
+    riwaya_label = "رواية حفص عن عاصم"
     safe_left = panel_left + 20
     safe_right = panel_right - 20
+    footer_font = _font(24)
 
     if channel_handle:
         handle_font = _latin_font(20, bold=True)
-        h_box = draw.textbbox((0, 0), channel_handle, font=handle_font, anchor="lm")
-        handle_w = h_box[2] - h_box[0]
         draw.text(
             (safe_left, footer_y),
             channel_handle,
@@ -599,54 +596,24 @@ def generate_ayah_card(
             fill=theme.accent,
             anchor="lm",
         )
-        available_w = safe_right - (safe_left + handle_w + 36)
-        chosen_font = _font(24)
-        fits_pair = False
-        for fsize in (24, 22, 20, 18):
-            candidate_font = _font(fsize)
-            _, _, pair_w = _measure_rtl_pair(draw, right_label, left_label, candidate_font, 4, 18)
-            if pair_w <= available_w:
-                chosen_font = candidate_font
-                fits_pair = True
-                break
-        if fits_pair:
-            _draw_rtl_pair(
-                draw,
-                center_x=0,
-                center_y=footer_y,
-                right_text=right_label,
-                left_text=left_label,
-                font=chosen_font,
-                fill=theme.muted,
-                diamond_color=theme.accent_soft,
-                diamond_radius=4,
-                gap=18,
-                right_edge=safe_right,
-            )
-        else:
-            fallback_font = _font(20)
-            draw.text(
-                (safe_right, footer_y),
-                right_label,
-                font=fallback_font,
-                fill=theme.muted,
-                anchor="rm",
-                direction="rtl",
-                language="ar",
-            )
-    else:
-        footer_font = _font(24)
-        _draw_rtl_pair(
-            draw,
-            center_x=width // 2,
-            center_y=footer_y,
-            right_text=right_label,
-            left_text=left_label,
+        draw.text(
+            (safe_right, footer_y),
+            riwaya_label,
             font=footer_font,
             fill=theme.muted,
-            diamond_color=theme.accent_soft,
-            diamond_radius=4,
-            gap=18,
+            anchor="rm",
+            direction="rtl",
+            language="ar",
+        )
+    else:
+        draw.text(
+            (width // 2, footer_y),
+            riwaya_label,
+            font=footer_font,
+            fill=theme.muted,
+            anchor="mm",
+            direction="rtl",
+            language="ar",
         )
 
     image.save(output_path, format="PNG", optimize=True)
