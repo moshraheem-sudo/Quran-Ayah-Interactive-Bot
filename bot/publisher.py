@@ -303,6 +303,20 @@ def _publish_single(
 
         assert telegram is not None
         message_ids = telegram.publish_ayah(ayah, reciter_name, card_path, audio_path)
+        for extra_chat_id in getattr(settings, "extra_chat_ids", ()):
+            extra_client = TelegramClient(
+                settings.bot_token,
+                extra_chat_id,
+                settings.telegram_timeout,
+                inter_message_delay=settings.delay_between_posts,
+            )
+            try:
+                extra_client.publish_ayah(ayah, reciter_name, card_path, audio_path)
+                logger.info("Also published ayah %d:%d to extra chat %s", ayah.surah_number, ayah.ayah_number, extra_chat_id)
+            except Exception as exc:
+                logger.warning("Failed publishing to extra chat %s (main channel unaffected): %s", extra_chat_id, exc)
+            finally:
+                extra_client.close()
 
     # Advance and persist after each ayah so a later error never duplicates already-sent posts.
     if not manual_mode:

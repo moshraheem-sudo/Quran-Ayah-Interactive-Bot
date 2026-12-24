@@ -100,6 +100,7 @@ jobs:
           BATCH_SIZE: ${{ vars.BATCH_SIZE || '20' }}
           PUBLISH_ORDER: ${{ vars.PUBLISH_ORDER || 'varied' }}
           CHANNEL_HANDLE: ${{ vars.CHANNEL_HANDLE }}
+          EXTRA_CHAT_IDS: ${{ vars.EXTRA_CHAT_IDS }}
           QURAN_API_BASE: https://api.alquran.cloud/v1
           QURAN_EDITION: quran-uthmani
           MANUAL_SURAH: ${{ inputs.surah }}

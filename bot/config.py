@@ -32,6 +32,7 @@ class Settings:
     delay_between_ayahs: float = 2.0
     channel_handle: str = ""
     publish_order: str = "varied"
+    extra_chat_ids: tuple[str, ...] = ()
 
     @classmethod
     def from_environment(cls, require_telegram: bool = True) -> "Settings":
@@ -44,6 +45,12 @@ class Settings:
         reciter_id = os.getenv("RECITER_ID", "rotate").strip() or "rotate"
         raw_pool = os.getenv("RECITER_POOL", "").strip()
         reciter_pool = tuple(item.strip() for item in raw_pool.split(",") if item.strip())
+        raw_extra = os.getenv("EXTRA_CHAT_IDS", "").strip()
+        extra_chat_ids = tuple(
+            item.strip()
+            for item in raw_extra.split(",")
+            if item.strip() and item.strip() != chat_id
+        )
         batch_size = max(1, min(30, int(os.getenv("BATCH_SIZE", "10"))))
         channel_handle = os.getenv("CHANNEL_HANDLE", "").strip() or (chat_id if chat_id.startswith("@") else "")
         publish_order = (os.getenv("PUBLISH_ORDER", "varied").strip().lower() or "varied")
@@ -65,6 +72,7 @@ class Settings:
             delay_between_ayahs=float(os.getenv("DELAY_BETWEEN_AYAHS", "2.0")),
             channel_handle=channel_handle,
             publish_order=publish_order,
+            extra_chat_ids=extra_chat_ids,
         )
         return settings
 
