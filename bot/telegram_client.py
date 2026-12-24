@@ -20,6 +20,21 @@ def _escape(value: str) -> str:
     return html.escape(value, quote=True)
 
 
+def format_ayah_caption(ayah: Ayah, reciter_name: str) -> tuple[str, str, bool]:
+    """Build (photo_caption, full_text_message, verse_in_caption) with RTL anchoring."""
+    rlm = "\u200f"
+    verse_block = f"{rlm}﴿ {_escape(ayah.text)} ﴾"
+    meta = (
+        f"{rlm}📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>\n"
+        f"{rlm}🎙 <i>القارئ: {_escape(reciter_name)}</i>"
+    )
+    footer = f"{rlm}#آيات_القرآن_الكريم"
+    full_message = f"{verse_block}\n\n{meta}\n{footer}"
+    include_verse_in_caption = len(full_message) <= 980
+    photo_caption = full_message if include_verse_in_caption else f"{meta}\n{footer}"
+    return photo_caption, full_message, include_verse_in_caption
+
+
 def _ok(response: requests.Response, action: str) -> dict[str, Any]:
     try:
         payload = response.json()
@@ -102,12 +117,7 @@ class TelegramClient:
         audio_path: Path,
     ) -> dict[str, int]:
         """Publish compact card first, full text when needed, then audio as a reply."""
-        verse_block = f"﴿ {_escape(ayah.text)} ﴾"
-        meta = f"📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>\n🎙 <i>{_escape(reciter_name)}</i>"
-        footer = "#آيات_القرآن_الكريم"
-        caption_with_verse = f"{verse_block}\n\n{meta}\n{footer}"
-        include_verse_in_caption = len(caption_with_verse) <= 980
-        photo_caption = caption_with_verse if include_verse_in_caption else f"{meta}\n{footer}"
+        photo_caption, full_message, include_verse_in_caption = format_ayah_caption(ayah, reciter_name)
         photo = self._post_file(
             "sendPhoto",
             "photo",
@@ -125,7 +135,7 @@ class TelegramClient:
                 "sendMessage",
                 {
                     "chat_id": self.chat_id,
-                    "text": f"{verse_block}\n\n{meta}\n{footer}",
+                    "text": full_message,
                     "parse_mode": "HTML",
                     "reply_parameters": {"message_id": photo_id},
                     "disable_web_page_preview": True,
@@ -135,7 +145,11 @@ class TelegramClient:
             if self.inter_message_delay:
                 time.sleep(self.inter_message_delay)
 
-        audio_caption = f"🎧 <b>تلاوة:</b> {_escape(ayah.surah_name)} — الآية {ayah.ayah_number}"
+        rlm = "\u200f"
+        audio_caption = (
+            f"{rlm}🎧 <b>تلاوة:</b> {_escape(ayah.surah_name)} — الآية {ayah.ayah_number}\n"
+            f"{rlm}🎙 <i>{_escape(reciter_name)}</i>"
+        )
         audio = self._post_file(
             "sendAudio",
             "audio",

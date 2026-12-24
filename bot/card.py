@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,8 +23,10 @@ class CardTheme:
     accent_soft: tuple[int, int, int]
     text: tuple[int, int, int]
     muted: tuple[int, int, int]
+    glow_alpha: int = 48
 
 
+# Ordered so every 5-ayah batch mixes jewel dark tones with a warm light card for variety.
 THEMES: tuple[CardTheme, ...] = (
     CardTheme(
         name="emerald",
@@ -50,28 +53,17 @@ THEMES: tuple[CardTheme, ...] = (
         muted=(188, 203, 222),
     ),
     CardTheme(
-        name="amber",
-        top=(42, 24, 18),
-        bottom=(78, 44, 28),
-        glow=(154, 96, 56),
-        panel=(52, 30, 22),
-        panel_border=(150, 112, 82),
-        accent=(234, 196, 122),
-        accent_soft=(166, 132, 86),
-        text=(251, 242, 226),
-        muted=(216, 196, 174),
-    ),
-    CardTheme(
-        name="teal",
-        top=(8, 36, 44),
-        bottom=(18, 76, 86),
-        glow=(44, 140, 152),
-        panel=(12, 49, 58),
-        panel_border=(88, 138, 146),
-        accent=(228, 200, 142),
-        accent_soft=(136, 132, 102),
-        text=(246, 246, 240),
-        muted=(188, 210, 212),
+        name="parchment",
+        top=(247, 241, 228),
+        bottom=(235, 225, 204),
+        glow=(255, 250, 238),
+        panel=(252, 248, 239),
+        panel_border=(196, 174, 132),
+        accent=(146, 106, 44),
+        accent_soft=(186, 156, 104),
+        text=(24, 52, 43),
+        muted=(88, 96, 82),
+        glow_alpha=70,
     ),
     CardTheme(
         name="burgundy",
@@ -86,16 +78,41 @@ THEMES: tuple[CardTheme, ...] = (
         muted=(216, 192, 198),
     ),
     CardTheme(
-        name="slate",
-        top=(20, 26, 34),
-        bottom=(42, 52, 66),
-        glow=(86, 108, 132),
-        panel=(28, 36, 46),
-        panel_border=(106, 120, 138),
-        accent=(220, 190, 126),
-        accent_soft=(140, 128, 98),
-        text=(248, 247, 242),
-        muted=(194, 202, 212),
+        name="teal",
+        top=(8, 36, 44),
+        bottom=(18, 76, 86),
+        glow=(44, 140, 152),
+        panel=(12, 49, 58),
+        panel_border=(88, 138, 146),
+        accent=(228, 200, 142),
+        accent_soft=(136, 132, 102),
+        text=(246, 246, 240),
+        muted=(188, 210, 212),
+    ),
+    CardTheme(
+        name="amber",
+        top=(42, 24, 18),
+        bottom=(78, 44, 28),
+        glow=(154, 96, 56),
+        panel=(52, 30, 22),
+        panel_border=(150, 112, 82),
+        accent=(234, 196, 122),
+        accent_soft=(166, 132, 86),
+        text=(251, 242, 226),
+        muted=(216, 196, 174),
+    ),
+    CardTheme(
+        name="pearl",
+        top=(238, 242, 247),
+        bottom=(221, 229, 238),
+        glow=(255, 255, 255),
+        panel=(247, 249, 252),
+        panel_border=(164, 180, 198),
+        accent=(126, 98, 52),
+        accent_soft=(154, 144, 122),
+        text=(24, 38, 62),
+        muted=(86, 100, 120),
+        glow_alpha=75,
     ),
     CardTheme(
         name="olive",
@@ -120,6 +137,18 @@ THEMES: tuple[CardTheme, ...] = (
         accent_soft=(146, 132, 110),
         text=(248, 245, 250),
         muted=(198, 196, 222),
+    ),
+    CardTheme(
+        name="slate",
+        top=(20, 26, 34),
+        bottom=(42, 52, 66),
+        glow=(86, 108, 132),
+        panel=(28, 36, 46),
+        panel_border=(106, 120, 138),
+        accent=(220, 190, 126),
+        accent_soft=(140, 128, 98),
+        text=(248, 247, 242),
+        muted=(194, 202, 212),
     ),
 )
 
@@ -178,6 +207,25 @@ def _wrap_arabic(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> lis
     return lines
 
 
+def _sanitize_arabic_ui_text(text: str) -> str:
+    """Replace punctuation missing from NotoNaskhArabic with native glyphs to avoid tofu boxes."""
+    cleaned = (
+        text.replace("(", "«")
+        .replace(")", "»")
+        .replace("[", "«")
+        .replace("]", "»")
+        .replace("{", "«")
+        .replace("}", "»")
+        .replace("—", "،")
+        .replace("–", "،")
+        .replace("-", "،")
+        .replace("•", "،")
+        .replace("·", "،")
+    )
+    cleaned = re.sub(r"\s+،", "،", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _build_background(width: int, height: int, theme: CardTheme, variant: int) -> Image.Image:
     # Fast vertical gradient strip resized cleanly to the target canvas.
     strip = Image.new("RGB", (1, height))
@@ -194,7 +242,7 @@ def _build_background(width: int, height: int, theme: CardTheme, variant: int) -
     cx = cx_options[variant % len(cx_options)]
     cy = int(height * 0.34)
     rx, ry = int(width * 0.44), int(height * 0.62)
-    glow_draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(*theme.glow, 48))
+    glow_draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(*theme.glow, theme.glow_alpha))
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=90))
 
     return Image.alpha_composite(bg.convert("RGBA"), glow_layer).convert("RGB")
@@ -202,6 +250,32 @@ def _build_background(width: int, height: int, theme: CardTheme, variant: int) -
 
 def _draw_diamond(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: tuple[int, int, int]) -> None:
     draw.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=color)
+
+
+def _draw_corner_ornament(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    sx: int,
+    sy: int,
+    style: int,
+    accent: tuple[int, int, int],
+    accent_soft: tuple[int, int, int],
+) -> None:
+    """Draw one of three subtle geometric corner motifs to keep posts visually fresh."""
+    mode = style % 3
+    if mode == 0:
+        _draw_diamond(draw, cx, cy, 7, accent)
+        draw.line((cx - 18, cy, cx + 18, cy), fill=accent_soft, width=1)
+        draw.line((cx, cy - 18, cx, cy + 18), fill=accent_soft, width=1)
+    elif mode == 1:
+        arm = 18
+        draw.line((cx - sx * arm, cy, cx, cy), fill=accent, width=2)
+        draw.line((cx, cy - sy * arm, cx, cy), fill=accent, width=2)
+        _draw_diamond(draw, cx - sx * 7, cy - sy * 7, 4, accent_soft)
+    else:
+        draw.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), outline=accent_soft, width=1)
+        _draw_diamond(draw, cx, cy, 5, accent)
 
 
 def _fit_verse_lines(text: str, max_width: int, max_height: int, max_lines: int) -> tuple[ImageFont.FreeTypeFont, list[str], int]:
@@ -237,6 +311,22 @@ def _fit_verse_lines(text: str, max_width: int, max_height: int, max_lines: int)
     return font, raw_lines, line_height
 
 
+def _measure_rtl_pair(
+    draw: ImageDraw.ImageDraw,
+    right_text: str,
+    left_text: str,
+    font: ImageFont.FreeTypeFont,
+    diamond_radius: int,
+    gap: int,
+) -> tuple[int, int, int]:
+    r_box = draw.textbbox((0, 0), right_text, font=font, direction="rtl", language="ar")
+    l_box = draw.textbbox((0, 0), left_text, font=font, direction="rtl", language="ar")
+    r_w = r_box[2] - r_box[0]
+    l_w = l_box[2] - l_box[0]
+    total_w = r_w + gap + diamond_radius * 2 + gap + l_w
+    return r_w, l_w, total_w
+
+
 def _draw_rtl_pair(
     draw: ImageDraw.ImageDraw,
     center_x: int,
@@ -248,15 +338,15 @@ def _draw_rtl_pair(
     diamond_color: tuple[int, int, int],
     diamond_radius: int = 5,
     gap: int = 24,
+    right_edge: int | None = None,
 ) -> None:
-    """Draw two RTL text segments centered horizontally with a crisp vector diamond between them."""
-    r_box = draw.textbbox((0, 0), right_text, font=font, direction="rtl", language="ar")
-    l_box = draw.textbbox((0, 0), left_text, font=font, direction="rtl", language="ar")
-    r_w = r_box[2] - r_box[0]
-    l_w = l_box[2] - l_box[0]
-    total_w = r_w + gap + diamond_radius * 2 + gap + l_w
-    left_edge = center_x - total_w // 2
-    right_edge = left_edge + total_w
+    """Draw two RTL text segments with a crisp vector diamond between them."""
+    _, l_w, total_w = _measure_rtl_pair(draw, right_text, left_text, font, diamond_radius, gap)
+    if right_edge is not None:
+        left_edge = right_edge - total_w
+    else:
+        left_edge = center_x - total_w // 2
+        right_edge = left_edge + total_w
     diamond_x = left_edge + l_w + gap + diamond_radius
 
     draw.text((left_edge, center_y), left_text, font=font, fill=fill, anchor="lm", direction="rtl", language="ar")
@@ -297,13 +387,16 @@ def generate_ayah_card(
         width=1,
     )
 
-    # Delicate diamond corner ornaments.
+    # Corner ornaments rotate subtly across posts to avoid visual monotony.
     corner_offset = 60
-    for cx in (corner_offset, width - corner_offset):
-        for cy in (corner_offset, height - corner_offset):
-            _draw_diamond(draw, cx, cy, 7, theme.accent)
-            draw.line((cx - 18, cy, cx + 18, cy), fill=theme.accent_soft, width=1)
-            draw.line((cx, cy - 18, cx, cy + 18), fill=theme.accent_soft, width=1)
+    corners = (
+        (corner_offset, corner_offset, -1, -1),
+        (width - corner_offset, corner_offset, 1, -1),
+        (corner_offset, height - corner_offset, -1, 1),
+        (width - corner_offset, height - corner_offset, 1, 1),
+    )
+    for cx, cy, sx, sy in corners:
+        _draw_corner_ornament(draw, cx, cy, sx, sy, resolved_index, theme.accent, theme.accent_soft)
 
     # Sleek header row: Surah name ◆ Ayah number.
     surah_font = _font(36, bold=True)
@@ -312,7 +405,7 @@ def generate_ayah_card(
         draw,
         center_x=width // 2,
         center_y=header_y,
-        right_text=ayah.surah_name,
+        right_text=_sanitize_arabic_ui_text(ayah.surah_name),
         left_text=f"الآية {ayah.ayah_number}",
         font=surah_font,
         fill=theme.accent,
@@ -348,9 +441,16 @@ def generate_ayah_card(
         max_height=panel_height - 56,
         max_lines=max_lines,
     )
-    total_text_height = len(lines) * line_height
+
+    # Center vertically using actual rendered glyph bounds rather than nominal line_height.
+    boxes = [
+        draw.textbbox((0, 0), line, font=font, anchor="mt", direction="rtl", language="ar")
+        for line in lines
+    ]
+    min_top = min(idx * line_height + box[1] for idx, box in enumerate(boxes))
+    max_bottom = max(idx * line_height + box[3] for idx, box in enumerate(boxes))
     center_y = (panel_top + panel_bottom) // 2
-    y = center_y - total_text_height // 2
+    y = center_y - (min_top + max_bottom) // 2
     for line in lines:
         draw.text(
             (width // 2, y),
@@ -363,30 +463,73 @@ def generate_ayah_card(
         )
         y += line_height
 
-    # Compact footer inside safe frame: Reciter ◆ Narration.
+    # Compact footer inside safe frame with collision-free spacing between reciter & handle.
     footer_y = height - 68
-    footer_font = _font(24)
-    _draw_rtl_pair(
-        draw,
-        center_x=width // 2 + (36 if channel_handle else 0),
-        center_y=footer_y,
-        right_text=f"تلاوة القارئ: {reciter_name}",
-        left_text="رواية حفص عن عاصم",
-        font=footer_font,
-        fill=theme.muted,
-        diamond_color=theme.accent_soft,
-        diamond_radius=4,
-        gap=18,
-    )
+    clean_reciter = _sanitize_arabic_ui_text(reciter_name)
+    right_label = f"تلاوة القارئ: {clean_reciter}"
+    left_label = "رواية حفص عن عاصم"
+    safe_left = panel_left + 20
+    safe_right = panel_right - 20
 
     if channel_handle:
         handle_font = _latin_font(20, bold=True)
+        h_box = draw.textbbox((0, 0), channel_handle, font=handle_font, anchor="lm")
+        handle_w = h_box[2] - h_box[0]
         draw.text(
-            (88, footer_y),
+            (safe_left, footer_y),
             channel_handle,
             font=handle_font,
             fill=theme.accent,
             anchor="lm",
+        )
+        available_w = safe_right - (safe_left + handle_w + 36)
+        chosen_font = _font(24)
+        fits_pair = False
+        for fsize in (24, 22, 20, 18):
+            candidate_font = _font(fsize)
+            _, _, pair_w = _measure_rtl_pair(draw, right_label, left_label, candidate_font, 4, 18)
+            if pair_w <= available_w:
+                chosen_font = candidate_font
+                fits_pair = True
+                break
+        if fits_pair:
+            _draw_rtl_pair(
+                draw,
+                center_x=0,
+                center_y=footer_y,
+                right_text=right_label,
+                left_text=left_label,
+                font=chosen_font,
+                fill=theme.muted,
+                diamond_color=theme.accent_soft,
+                diamond_radius=4,
+                gap=18,
+                right_edge=safe_right,
+            )
+        else:
+            fallback_font = _font(20)
+            draw.text(
+                (safe_right, footer_y),
+                right_label,
+                font=fallback_font,
+                fill=theme.muted,
+                anchor="rm",
+                direction="rtl",
+                language="ar",
+            )
+    else:
+        footer_font = _font(24)
+        _draw_rtl_pair(
+            draw,
+            center_x=width // 2,
+            center_y=footer_y,
+            right_text=right_label,
+            left_text=left_label,
+            font=footer_font,
+            fill=theme.muted,
+            diamond_color=theme.accent_soft,
+            diamond_radius=4,
+            gap=18,
         )
 
     image.save(output_path, format="PNG", optimize=True)

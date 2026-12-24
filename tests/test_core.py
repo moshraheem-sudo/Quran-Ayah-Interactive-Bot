@@ -126,6 +126,47 @@ class QuranPublisherTests(unittest.TestCase):
                 self.assertEqual(image.size, (1200, 760))
                 self.assertEqual(image.format, "PNG")
 
+    def test_sanitize_arabic_ui_text_replaces_missing_font_punctuation(self):
+        from bot.card import _sanitize_arabic_ui_text
+
+        self.assertEqual(_sanitize_arabic_ui_text("محمود خليل الحصري (المرتل)"), "محمود خليل الحصري «المرتل»")
+        self.assertEqual(_sanitize_arabic_ui_text("قارئ — رواية - حفص • عاصم"), "قارئ، رواية، حفص، عاصم")
+
+    def test_all_themes_and_long_footer_render_cleanly(self):
+        from bot.card import THEMES
+
+        ayah = Ayah(2, 1, 2, "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ", "سُورَةُ ٱلْفَاتِحَةِ", "Al-Fatiha", 7)
+        with TemporaryDirectory() as folder:
+            for idx, theme in enumerate(THEMES):
+                out = Path(folder) / f"{idx:02d}-{theme.name}.png"
+                generate_ayah_card(
+                    ayah,
+                    "محمود خليل الحصري (المرتل)",
+                    out,
+                    theme_index=idx,
+                    channel_handle="@Quran_Ayah_Channel_Official",
+                )
+                with Image.open(out) as image:
+                    self.assertEqual(image.size, (1200, 675))
+                    self.assertEqual(image.format, "PNG")
+
+    def test_format_ayah_caption_anchors_rtl_and_splits_very_long_ayah(self):
+        from bot.telegram_client import format_ayah_caption
+
+        short_ayah = Ayah(1, 1, 1, "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", "سُورَةُ ٱلْفَاتِحَةِ", "Al-Fatiha", 7)
+        photo_caption, full_msg, inline = format_ayah_caption(short_ayah, "مشاري <العفاسي>")
+        self.assertTrue(inline)
+        self.assertEqual(photo_caption, full_msg)
+        self.assertIn("\u200f﴿", photo_caption)
+        self.assertIn("مشاري &lt;العفاسي&gt;", photo_caption)
+        self.assertIn("القارئ:", photo_caption)
+
+        long_ayah = Ayah(282, 2, 282, "أ" * 1050, "سُورَةُ البَقَرَةِ", "Al-Baqara", 286)
+        photo_caption, full_msg, inline = format_ayah_caption(long_ayah, "عبد الباسط عبد الصمد")
+        self.assertFalse(inline)
+        self.assertLessEqual(len(photo_caption), 980)
+        self.assertGreater(len(full_msg), 1000)
+
     def test_quran_cycle_restarts_after_an_nas(self):
         last_ayah = Ayah(6236, 114, 6, "نَصّ", "الناس", "An-Naas", 6)
         self.assertEqual(advance_cursor(last_ayah), {"surah": 1, "ayah": 1})

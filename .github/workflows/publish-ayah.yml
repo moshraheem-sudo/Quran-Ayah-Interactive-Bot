@@ -2,7 +2,7 @@ name: Publish Quran Ayah to Telegram
 
 on:
   schedule:
-    # One verse every 10 minutes (matching IraqWorldNews_Bot rhythm). Change this cron to adjust.
+    # Five verses every 10 minutes (adjustable via BATCH_SIZE). Change this cron to adjust cadence.
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
@@ -98,6 +98,7 @@ jobs:
           RECITER_ID: ${{ vars.RECITER_ID || 'rotate' }}
           RECITER_POOL: ${{ vars.RECITER_POOL }}
           BATCH_SIZE: ${{ vars.BATCH_SIZE || '5' }}
+          CHANNEL_HANDLE: ${{ vars.CHANNEL_HANDLE }}
           QURAN_API_BASE: https://api.alquran.cloud/v1
           QURAN_EDITION: quran-uthmani
           MANUAL_SURAH: ${{ inputs.surah }}
@@ -134,7 +135,7 @@ jobs:
           if-no-files-found: error
 
       - name: Commit publishing cursor
-        if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run != 'true'
+        if: always() && steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
