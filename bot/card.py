@@ -148,6 +148,18 @@ def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     raise FileNotFoundError("No Arabic font found. Install fonts-noto-core on Linux.")
 
 
+def _latin_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    candidates = [
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ]
+    for candidate in candidates:
+        if Path(candidate).exists():
+            return ImageFont.truetype(candidate, size=size)
+    return _font(size, bold=bold)
+
+
 def _wrap_arabic(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> list[str]:
     words = text.split()
     lines: list[str] = []
@@ -193,16 +205,15 @@ def _draw_diamond(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: tu
 
 
 def _fit_verse_lines(text: str, max_width: int, max_height: int, max_lines: int) -> tuple[ImageFont.FreeTypeFont, list[str], int]:
-    """Fit Quranic text inside the verse panel; exceptionally long ayahs show a clean excerpt."""
-    display_text = f"﴿ {text} ﴾"
-    font = _font(56)
+    """Fit clean Quranic text inside the verse panel; exceptionally long ayahs show a clean excerpt."""
+    font = _font(64)
     lines: list[str] = []
-    size = 58
+    size = 64
     line_mult = 1.48
 
     while size >= 30:
         font = _font(size)
-        lines = _wrap_arabic(display_text, font, max_width)
+        lines = _wrap_arabic(text, font, max_width)
         line_height = int(size * line_mult)
         if len(lines) <= max_lines and len(lines) * line_height <= max_height:
             return font, lines, line_height
@@ -222,9 +233,35 @@ def _fit_verse_lines(text: str, max_width: int, max_height: int, max_lines: int)
             if w <= max_width:
                 break
             last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
-        raw_lines[0] = f"﴿ {raw_lines[0]}"
-        raw_lines[-1] = f"{last} ... ﴾" if last else "... ﴾"
+        raw_lines[-1] = f"{last} ..." if last else "..."
     return font, raw_lines, line_height
+
+
+def _draw_rtl_pair(
+    draw: ImageDraw.ImageDraw,
+    center_x: int,
+    center_y: int,
+    right_text: str,
+    left_text: str,
+    font: ImageFont.FreeTypeFont,
+    fill: tuple[int, int, int],
+    diamond_color: tuple[int, int, int],
+    diamond_radius: int = 5,
+    gap: int = 24,
+) -> None:
+    """Draw two RTL text segments centered horizontally with a crisp vector diamond between them."""
+    r_box = draw.textbbox((0, 0), right_text, font=font, direction="rtl", language="ar")
+    l_box = draw.textbbox((0, 0), left_text, font=font, direction="rtl", language="ar")
+    r_w = r_box[2] - r_box[0]
+    l_w = l_box[2] - l_box[0]
+    total_w = r_w + gap + diamond_radius * 2 + gap + l_w
+    left_edge = center_x - total_w // 2
+    right_edge = left_edge + total_w
+    diamond_x = left_edge + l_w + gap + diamond_radius
+
+    draw.text((left_edge, center_y), left_text, font=font, fill=fill, anchor="lm", direction="rtl", language="ar")
+    _draw_diamond(draw, diamond_x, center_y + 2, diamond_radius, diamond_color)
+    draw.text((right_edge, center_y), right_text, font=font, fill=fill, anchor="rm", direction="rtl", language="ar")
 
 
 def generate_ayah_card(
@@ -268,18 +305,20 @@ def generate_ayah_card(
             draw.line((cx - 18, cy, cx + 18, cy), fill=theme.accent_soft, width=1)
             draw.line((cx, cy - 18, cx, cy + 18), fill=theme.accent_soft, width=1)
 
-    # Sleek header row: Surah name + ayah number.
+    # Sleek header row: Surah name ◆ Ayah number.
     surah_font = _font(36, bold=True)
-    header_y = 88
-    header_text = f"{ayah.surah_name}  •  الآية {ayah.ayah_number}"
-    draw.text(
-        (width // 2, header_y),
-        header_text,
+    header_y = 86
+    _draw_rtl_pair(
+        draw,
+        center_x=width // 2,
+        center_y=header_y,
+        right_text=ayah.surah_name,
+        left_text=f"الآية {ayah.ayah_number}",
         font=surah_font,
         fill=theme.accent,
-        anchor="mm",
-        direction="rtl",
-        language="ar",
+        diamond_color=theme.accent,
+        diamond_radius=5,
+        gap=22,
     )
 
     # Divider with centered diamond motif under header.
@@ -288,7 +327,7 @@ def generate_ayah_card(
     draw.line((width // 2 + 22, div_y, width - 220, div_y), fill=theme.accent_soft, width=2)
     _draw_diamond(draw, width // 2, div_y, 6, theme.accent)
 
-    # Central verse panel filling the card cleanly with no awkward empty void.
+    # Central verse panel filling the card cleanly with balanced breathing room.
     panel_top = 152
     panel_bottom = height - 102
     panel_left = 74
@@ -324,27 +363,29 @@ def generate_ayah_card(
         )
         y += line_height
 
-    # Compact footer inside safe frame.
+    # Compact footer inside safe frame: Reciter ◆ Narration.
     footer_y = height - 68
     footer_font = _font(24)
-    footer_parts = [f"تلاوة القارئ: {reciter_name}", "رواية حفص عن عاصم"]
-    draw.text(
-        (width // 2, footer_y),
-        "  •  ".join(footer_parts),
+    _draw_rtl_pair(
+        draw,
+        center_x=width // 2 + (36 if channel_handle else 0),
+        center_y=footer_y,
+        right_text=f"تلاوة القارئ: {reciter_name}",
+        left_text="رواية حفص عن عاصم",
         font=footer_font,
         fill=theme.muted,
-        anchor="mm",
-        direction="rtl",
-        language="ar",
+        diamond_color=theme.accent_soft,
+        diamond_radius=4,
+        gap=18,
     )
 
     if channel_handle:
-        handle_font = _font(19, bold=True)
+        handle_font = _latin_font(20, bold=True)
         draw.text(
-            (84, footer_y),
+            (88, footer_y),
             channel_handle,
             font=handle_font,
-            fill=theme.accent_soft,
+            fill=theme.accent,
             anchor="lm",
         )
 
