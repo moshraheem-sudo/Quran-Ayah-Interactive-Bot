@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 47,
-    "ayah": 5
+    "surah": 29,
+    "ayah": 36
   },
-  "published_count": 16,
+  "published_count": 26,
   "last_published": {
-    "global_number": 4549,
-    "surah": 47,
-    "ayah": 4,
-    "surah_name": "سُورَةُ مُحَمَّدٍ",
-    "reciter_id": "alafasy_128",
-    "reciter_name": "مشاري بن راشد العفاسي",
+    "global_number": 3375,
+    "surah": 29,
+    "ayah": 35,
+    "surah_name": "سُورَةُ العَنكَبُوتِ",
+    "reciter_id": "husary_muallim_128",
+    "reciter_name": "محمود خليل الحصري (المعلم)",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Alafasy_128kbps/047004.mp3",
+    "audio_url": "https://everyayah.com/data/Husary_Muallim_128kbps/029035.mp3",
     "message_ids": {
-      "photo_message_id": 32,
-      "text_message_id": 32,
-      "audio_message_id": 33
+      "photo_message_id": 52,
+      "text_message_id": 52,
+      "audio_message_id": 53
     },
-    "published_at_utc": "2026-12-24T20:10:56Z"
+    "published_at_utc": "2026-12-24T20:40:47Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "mustafa_ismail_128",
-  "varied_position": 16,
+  "next_reciter_id": "husary_128",
+  "varied_position": 26,
   "cycle": 1
 }
