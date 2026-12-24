@@ -127,6 +127,15 @@ jobs:
           fi
           python -m bot.publisher "$@"
 
+      - name: Sync interactive bot menu & pending user messages
+        if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run != 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          QURAN_API_BASE: https://api.alquran.cloud/v1
+          QURAN_EDITION: quran-uthmani
+        run: python -m bot.interactive_bot --once
+
       - name: Upload dry-run card previews
         if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run == 'true'
         uses: actions/upload-artifact@v4

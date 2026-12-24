@@ -571,7 +571,55 @@ class InteractiveQuranBot:
 
         self._answer_callback(cb_id)
 
+    def register_commands(self) -> None:
+        """Register the persistent bottom Menu commands in Telegram for this bot."""
+        try:
+            self._call(
+                "setMyCommands",
+                {
+                    "commands": [
+                        {"command": "start", "description": "القائمة الرئيسية: القراء والمصحف والبحث"},
+                        {"command": "menu", "description": "عرض قائمة السور والقراء"},
+                        {"command": "search", "description": "البحث عن آية قرآنية"},
+                    ]
+                },
+            )
+            logger.info("Registered Telegram bot menu commands.")
+        except Exception as exc:
+            logger.warning("Could not register bot commands: %s", exc)
+
+    def process_pending_updates(self, max_seconds: int = 20) -> int:
+        """Process currently queued Telegram updates once (for scheduled/cron runs)."""
+        self.register_commands()
+        deadline = time.monotonic() + max_seconds
+        handled = 0
+        offset = 0
+        while time.monotonic() < deadline:
+            updates = self._call("getUpdates", {"offset": offset, "timeout": 1, "limit": 50})
+            if not isinstance(updates, list) or not updates:
+                break
+            for update in updates:
+                offset = max(offset, int(update["update_id"]) + 1)
+                try:
+                    if "message" in update:
+                        self.handle_message(update["message"])
+                        handled += 1
+                    elif "callback_query" in update:
+                        self.handle_callback(update["callback_query"])
+                        handled += 1
+                except Exception as exc:
+                    logger.exception("Error handling update %s: %s", update.get("update_id"), exc)
+        if offset:
+            # Acknowledge processed updates so they are not re-handled next run
+            try:
+                self._call("getUpdates", {"offset": offset, "timeout": 0, "limit": 1})
+            except Exception:
+                pass
+        logger.info("Processed %d pending Telegram update(s).", handled)
+        return handled
+
     def run_polling(self) -> None:
+        self.register_commands()
         logger.info("Interactive Quran Bot started (long-polling, private user chats only).")
         offset = 0
         while True:
@@ -597,6 +645,12 @@ class InteractiveQuranBot:
 
 
 def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Interactive Quran Telegram Bot")
+    parser.add_argument("--once", action="store_true", help="Register menu commands, process pending updates once, and exit.")
+    args = parser.parse_args()
+
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     bot = InteractiveQuranBot(
         bot_token=token,
@@ -604,7 +658,10 @@ def main() -> int:
         quran_edition=os.getenv("QURAN_EDITION", "quran-uthmani").strip(),
     )
     try:
-        bot.run_polling()
+        if args.once:
+            bot.process_pending_updates()
+        else:
+            bot.run_polling()
     except KeyboardInterrupt:
         logger.info("Interactive Quran Bot stopped.")
     finally:
