@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 93,
-    "ayah": 11
+    "surah": 55,
+    "ayah": 15
   },
-  "published_count": 56,
+  "published_count": 66,
   "last_published": {
-    "global_number": 6089,
-    "surah": 93,
-    "ayah": 10,
-    "surah_name": "سُورَةُ الضُّحَىٰ",
-    "reciter_id": "husary_128",
-    "reciter_name": "محمود خليل الحصري (المرتل)",
+    "global_number": 4915,
+    "surah": 55,
+    "ayah": 14,
+    "surah_name": "سُورَةُ الرَّحۡمَٰن",
+    "reciter_id": "abdurrahman_sudais_192",
+    "reciter_name": "عبدالرحمن السديس",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Husary_128kbps/093010.mp3",
+    "audio_url": "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/055014.mp3",
     "message_ids": {
-      "photo_message_id": 112,
-      "text_message_id": 112,
-      "audio_message_id": 113
+      "photo_message_id": 132,
+      "text_message_id": 132,
+      "audio_message_id": 133
     },
-    "published_at_utc": "2026-12-24T21:31:54Z"
+    "published_at_utc": "2026-12-24T21:41:38Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "abdulbasit_murattal_192",
-  "varied_position": 56,
+  "next_reciter_id": "saood_shuraym_128",
+  "varied_position": 66,
   "cycle": 1
 }
