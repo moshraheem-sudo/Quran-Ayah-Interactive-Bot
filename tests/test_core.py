@@ -108,8 +108,8 @@ class QuranPublisherTests(unittest.TestCase):
             generate_ayah_card(short_ayah, "مشاري بن راشد العفاسي", out_a, theme_index=0, channel_handle="@Ayat_iiq")
             generate_ayah_card(short_ayah, "عبد الباسط عبد الصمد", out_b, theme_index=1, channel_handle="@Ayat_iiq")
             with Image.open(out_a) as img_a, Image.open(out_b) as img_b:
-                self.assertEqual(img_a.size, (1200, 675))
-                self.assertEqual(img_b.size, (1200, 675))
+                self.assertEqual(img_a.size, (900, 900))
+                self.assertEqual(img_b.size, (900, 900))
                 self.assertNotEqual(img_a.getpixel((10, 10)), img_b.getpixel((10, 10)))
 
         self.assertGreaterEqual(len(THEMES), 6)
@@ -123,7 +123,7 @@ class QuranPublisherTests(unittest.TestCase):
             output = Path(folder) / "long-ayah.png"
             generate_ayah_card(ayah, "مشاري بن راشد العفاسي", output, theme_index=2)
             with Image.open(output) as image:
-                self.assertEqual(image.size, (1200, 760))
+                self.assertEqual(image.size, (864, 1152))
                 self.assertEqual(image.format, "PNG")
 
     def test_sanitize_arabic_ui_text_replaces_missing_font_punctuation(self):
@@ -147,8 +147,22 @@ class QuranPublisherTests(unittest.TestCase):
                     channel_handle="@Quran_Ayah_Channel_Official",
                 )
                 with Image.open(out) as image:
-                    self.assertEqual(image.size, (1200, 675))
+                    self.assertEqual(image.size, (900, 900))
                     self.assertEqual(image.format, "PNG")
+
+    def test_varied_permutation_covers_entire_quran_and_repeats(self):
+        from bot.publisher import TOTAL_QURAN_AYAHS, varied_global_ayah_number
+
+        cycle_one = [varied_global_ayah_number(i) for i in range(TOTAL_QURAN_AYAHS)]
+        self.assertEqual(len(set(cycle_one)), TOTAL_QURAN_AYAHS)
+        self.assertEqual(min(cycle_one), 1)
+        self.assertEqual(max(cycle_one), TOTAL_QURAN_AYAHS)
+        # Consecutive posts should jump across the Quran instead of going ayah-by-ayah.
+        self.assertGreater(abs(cycle_one[1] - cycle_one[0]), 100)
+        # Cycle 2 starts cleanly with a valid ayah in a shifted order.
+        cycle_two_start = varied_global_ayah_number(TOTAL_QURAN_AYAHS)
+        self.assertTrue(1 <= cycle_two_start <= TOTAL_QURAN_AYAHS)
+        self.assertNotEqual(cycle_two_start, cycle_one[0])
 
     def test_format_ayah_caption_anchors_rtl_and_splits_very_long_ayah(self):
         from bot.telegram_client import format_ayah_caption

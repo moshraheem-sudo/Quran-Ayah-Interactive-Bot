@@ -38,6 +38,12 @@ def build_api_ayah_url(api_base: str, surah_number: int, ayah_number: int, editi
     return f"{api_base.rstrip('/')}/ayah/{surah_number}:{ayah_number}/{edition_path}"
 
 
+def build_api_global_ayah_url(api_base: str, global_number: int, edition: str) -> str:
+    """Build the documented Al-Quran Cloud GET /ayah/{global_number}/{edition} URL."""
+    edition_path = quote(edition, safe=".-_")
+    return f"{api_base.rstrip('/')}/ayah/{global_number}/{edition_path}"
+
+
 def parse_ayah_payload(payload: dict[str, Any]) -> Ayah:
     if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
         raise ValueError(f"Quran API returned an unexpected response: {payload.get('status', payload)}")
@@ -91,6 +97,19 @@ class QuranApiClient:
                 f"API returned {ayah.surah_number}:{ayah.ayah_number} for requested {surah_number}:{ayah_number}"
             )
         if not ayah.surah_name or ayah.surah_ayah_count < ayah_number:
+            raise ValueError("Quran API response is missing valid surah metadata")
+        return ayah
+
+    def get_ayah_by_number(self, global_number: int) -> Ayah:
+        if not 1 <= global_number <= 6236:
+            raise ValueError(f"Global ayah number must be between 1 and 6236, got {global_number}")
+        url = build_api_global_ayah_url(self.api_base, global_number, self.edition)
+        response = self.session.get(url, timeout=self.timeout)
+        response.raise_for_status()
+        ayah = parse_ayah_payload(response.json())
+        if ayah.global_number != global_number:
+            raise ValueError(f"API returned global ayah {ayah.global_number} for requested {global_number}")
+        if not ayah.surah_name or ayah.surah_ayah_count < ayah.ayah_number:
             raise ValueError("Quran API response is missing valid surah metadata")
         return ayah
 

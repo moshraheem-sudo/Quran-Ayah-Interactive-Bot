@@ -2,7 +2,7 @@ name: Publish Quran Ayah to Telegram
 
 on:
   schedule:
-    # Five verses every 10 minutes (adjustable via BATCH_SIZE). Change this cron to adjust cadence.
+    # Ten varied verses every 10 minutes (adjustable via BATCH_SIZE & PUBLISH_ORDER). Change this cron to adjust cadence.
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ on:
         required: false
         type: string
       count:
-        description: "Optional number of ayahs to publish in this run (default: BATCH_SIZE=5)"
+        description: "Optional number of ayahs to publish in this run (default: BATCH_SIZE=10)"
         required: false
         type: string
       dry_run:
@@ -97,7 +97,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           RECITER_ID: ${{ vars.RECITER_ID || 'rotate' }}
           RECITER_POOL: ${{ vars.RECITER_POOL }}
-          BATCH_SIZE: ${{ vars.BATCH_SIZE || '5' }}
+          BATCH_SIZE: ${{ vars.BATCH_SIZE || '10' }}
+          PUBLISH_ORDER: ${{ vars.PUBLISH_ORDER || 'varied' }}
           CHANNEL_HANDLE: ${{ vars.CHANNEL_HANDLE }}
           QURAN_API_BASE: https://api.alquran.cloud/v1
           QURAN_EDITION: quran-uthmani

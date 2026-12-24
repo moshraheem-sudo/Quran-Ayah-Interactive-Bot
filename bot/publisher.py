@@ -111,6 +111,21 @@ def next_theme_index(state: dict[str, Any]) -> int:
     return int(state.get("published_count", 0)) % len(THEMES)
 
 
+TOTAL_QURAN_AYAHS = 6236
+# 2377 is coprime to 6236 (4 * 1559), so this modular permutation visits every ayah
+# across all 114 surahs exactly once per cycle while dispersing consecutive posts widely.
+_PERMUTATION_STEP = 2377
+
+
+def varied_global_ayah_number(position: int) -> int:
+    """Map an unbounded publish counter (0, 1, 2, ...) to a varied ayah (1..6236) with auto-repeat cycles."""
+    pos = max(0, int(position))
+    cycle = pos // TOTAL_QURAN_AYAHS
+    step = pos % TOTAL_QURAN_AYAHS
+    offset = (cycle * 199 + 73) % TOTAL_QURAN_AYAHS
+    return ((_PERMUTATION_STEP * step + offset) % TOTAL_QURAN_AYAHS) + 1
+
+
 def read_state(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"schema_version": 1, "next": {"surah": 1, "ayah": 1}, "published_count": 0, "last_published": None}
@@ -193,22 +208,46 @@ def _publish_single(
     theme_name = THEMES[theme_idx].name
 
     manual_mode = manual_surah is not None or manual_ayah is not None
+    order_mode = (getattr(settings, "publish_order", "varied") or "varied").strip().lower()
+    use_varied = (not manual_mode) and order_mode != "sequential"
+    varied_pos = int(state.get("varied_position", state.get("published_count", 0)))
+
     if manual_mode:
         if manual_surah is None or manual_ayah is None:
             raise ValueError("Provide both --surah and --ayah, or neither")
-        current = {"surah": manual_surah, "ayah": manual_ayah}
+        current_label = f"{manual_surah}:{manual_ayah}"
+        logger.info(
+            "Preparing manual ayah %s — theme: %s, reciter mode: %s (first candidate: %s)",
+            current_label,
+            theme_name,
+            configured_reciter,
+            candidates[0],
+        )
+        ayah = quran.get_ayah(manual_surah, manual_ayah)
+    elif use_varied:
+        target_global = varied_global_ayah_number(varied_pos)
+        cycle_num = (varied_pos // TOTAL_QURAN_AYAHS) + 1
+        logger.info(
+            "Preparing varied ayah #%d (cycle %d, pos %d) — theme: %s, reciter mode: %s (first candidate: %s)",
+            target_global,
+            cycle_num,
+            varied_pos,
+            theme_name,
+            configured_reciter,
+            candidates[0],
+        )
+        ayah = quran.get_ayah_by_number(target_global)
     else:
         current = state["next"]
-
-    logger.info(
-        "Preparing ayah %d:%d — theme: %s, reciter mode: %s (first candidate: %s)",
-        current["surah"],
-        current["ayah"],
-        theme_name,
-        configured_reciter,
-        candidates[0],
-    )
-    ayah = quran.get_ayah(current["surah"], current["ayah"])
+        logger.info(
+            "Preparing ayah %d:%d — theme: %s, reciter mode: %s (first candidate: %s)",
+            current["surah"],
+            current["ayah"],
+            theme_name,
+            configured_reciter,
+            candidates[0],
+        )
+        ayah = quran.get_ayah(current["surah"], current["ayah"])
     settings.output_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="quran-ayah-") as temp_dir:
@@ -254,6 +293,8 @@ def _publish_single(
             logger.info("DRY RUN: generated card at %s", preview)
             # Advance only the in-memory copy so dry-run batches preview distinct ayahs, reciters & themes.
             state["next"] = advance_cursor(ayah)
+            if use_varied:
+                state["varied_position"] = varied_pos + 1
             state["next_theme_index"] = (theme_idx + 1) % len(THEMES)
             state["last_published"] = {"surah": ayah.surah_number, "ayah": ayah.ayah_number, "reciter_id": chosen_reciter_id}
             if is_rotating and configured_reciter.lower() != "random":
@@ -267,6 +308,9 @@ def _publish_single(
     if not manual_mode:
         state["next"] = advance_cursor(ayah)
         state["published_count"] = int(state.get("published_count", 0)) + 1
+        if use_varied:
+            state["varied_position"] = varied_pos + 1
+            state["cycle"] = ((varied_pos + 1) // TOTAL_QURAN_AYAHS) + 1
         state["next_theme_index"] = (theme_idx + 1) % len(THEMES)
         if is_rotating and configured_reciter.lower() != "random":
             state["next_reciter_id"] = next_reciter_after(rotation_pool, chosen_reciter_id)
@@ -278,6 +322,7 @@ def _publish_single(
         "reciter_id": chosen_reciter_id,
         "reciter_name": reciter_name,
         "theme": theme_name,
+        "order_mode": "varied" if use_varied else ("manual" if manual_mode else "sequential"),
         "audio_url": audio_url,
         "message_ids": message_ids,
         "published_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -285,13 +330,13 @@ def _publish_single(
     if not manual_mode:
         save_state(settings.state_path, state)
         logger.info(
-            "Published ayah %d:%d with %s (%s). Next cursor: %d:%d (next reciter: %s)",
+            "Published ayah %d:%d (#%d) with %s (%s). Next pos: %s (next reciter: %s)",
             ayah.surah_number,
             ayah.ayah_number,
+            ayah.global_number,
             chosen_reciter_id,
             theme_name,
-            state["next"]["surah"],
-            state["next"]["ayah"],
+            f"varied:{state.get('varied_position', 0)}" if use_varied else f"{state['next']['surah']}:{state['next']['ayah']}",
             state.get("next_reciter_id", configured_reciter),
         )
     else:
@@ -310,7 +355,7 @@ def publish_batch(
     reciters = load_reciters(settings.reciters_path)
     state = read_state(settings.state_path)
     manual_mode = manual_surah is not None or manual_ayah is not None
-    total = 1 if manual_mode else max(1, min(20, count if count is not None else settings.batch_size))
+    total = 1 if manual_mode else max(1, min(30, count if count is not None else settings.batch_size))
 
     quran = QuranApiClient(settings.quran_api_base, settings.quran_edition, settings.request_timeout)
     telegram = None

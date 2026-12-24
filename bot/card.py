@@ -152,9 +152,9 @@ THEMES: tuple[CardTheme, ...] = (
     ),
 )
 
-# Landscape 16:9 stays completely uncropped inside Telegram mobile & desktop chat bubbles.
-COMPACT_WIDTH, COMPACT_HEIGHT = 1200, 675
-TALL_WIDTH, TALL_HEIGHT = 1200, 760
+# Compact 1:1 square (and 3:4 for long ayahs) stays small, crisp, and uncropped inside Telegram.
+COMPACT_WIDTH, COMPACT_HEIGHT = 900, 900
+TALL_WIDTH, TALL_HEIGHT = 864, 1152
 
 
 def select_theme(index: int | None = None) -> CardTheme:
@@ -416,15 +416,16 @@ def generate_ayah_card(
 
     # Divider with centered diamond motif under header.
     div_y = 128
-    draw.line((220, div_y, width // 2 - 22, div_y), fill=theme.accent_soft, width=2)
-    draw.line((width // 2 + 22, div_y, width - 220, div_y), fill=theme.accent_soft, width=2)
+    div_margin = 130
+    draw.line((div_margin, div_y, width // 2 - 22, div_y), fill=theme.accent_soft, width=2)
+    draw.line((width // 2 + 22, div_y, width - div_margin, div_y), fill=theme.accent_soft, width=2)
     _draw_diamond(draw, width // 2, div_y, 6, theme.accent)
 
     # Central verse panel filling the card cleanly with balanced breathing room.
-    panel_top = 152
-    panel_bottom = height - 102
-    panel_left = 74
-    panel_right = width - 74
+    panel_top = 156
+    panel_bottom = height - 108
+    panel_left = 68
+    panel_right = width - 68
     draw.rounded_rectangle(
         (panel_left, panel_top, panel_right, panel_bottom),
         radius=24,
@@ -433,11 +434,11 @@ def generate_ayah_card(
         width=2,
     )
 
-    max_lines = 6 if is_long else 4
+    max_lines = 10 if is_long else 7
     panel_height = panel_bottom - panel_top
     font, lines, line_height = _fit_verse_lines(
         ayah.text,
-        max_width=(panel_right - panel_left) - 96,
+        max_width=(panel_right - panel_left) - 72,
         max_height=panel_height - 56,
         max_lines=max_lines,
     )

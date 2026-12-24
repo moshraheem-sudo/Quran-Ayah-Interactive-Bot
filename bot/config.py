@@ -28,9 +28,10 @@ class Settings:
     state_path: Path = ROOT / "data" / "state.json"
     output_dir: Path = ROOT / "build"
     reciter_pool: tuple[str, ...] = ()
-    batch_size: int = 5
-    delay_between_ayahs: float = 2.5
+    batch_size: int = 10
+    delay_between_ayahs: float = 2.0
     channel_handle: str = ""
+    publish_order: str = "varied"
 
     @classmethod
     def from_environment(cls, require_telegram: bool = True) -> "Settings":
@@ -43,8 +44,9 @@ class Settings:
         reciter_id = os.getenv("RECITER_ID", "rotate").strip() or "rotate"
         raw_pool = os.getenv("RECITER_POOL", "").strip()
         reciter_pool = tuple(item.strip() for item in raw_pool.split(",") if item.strip())
-        batch_size = max(1, min(20, int(os.getenv("BATCH_SIZE", "5"))))
+        batch_size = max(1, min(30, int(os.getenv("BATCH_SIZE", "10"))))
         channel_handle = os.getenv("CHANNEL_HANDLE", "").strip() or (chat_id if chat_id.startswith("@") else "")
+        publish_order = (os.getenv("PUBLISH_ORDER", "varied").strip().lower() or "varied")
         settings = cls(
             bot_token=token,
             chat_id=chat_id,
@@ -54,14 +56,15 @@ class Settings:
             request_timeout=int(os.getenv("REQUEST_TIMEOUT", "25")),
             audio_timeout=int(os.getenv("AUDIO_TIMEOUT", "60")),
             telegram_timeout=int(os.getenv("TELEGRAM_TIMEOUT", "90")),
-            delay_between_posts=float(os.getenv("DELAY_BETWEEN_POSTS", "1.5")),
+            delay_between_posts=float(os.getenv("DELAY_BETWEEN_POSTS", "1.2")),
             reciters_path=Path(os.getenv("RECITERS_PATH", str(ROOT / "config" / "reciters.json"))),
             state_path=Path(os.getenv("STATE_PATH", str(ROOT / "data" / "state.json"))),
             output_dir=Path(os.getenv("OUTPUT_DIR", str(ROOT / "build"))),
             reciter_pool=reciter_pool,
             batch_size=batch_size,
-            delay_between_ayahs=float(os.getenv("DELAY_BETWEEN_AYAHS", "2.5")),
+            delay_between_ayahs=float(os.getenv("DELAY_BETWEEN_AYAHS", "2.0")),
             channel_handle=channel_handle,
+            publish_order=publish_order,
         )
         return settings
 
