@@ -1,0 +1,1 @@
+"""Quran Ayah Telegram Publisher."""

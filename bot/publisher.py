@@ -1,0 +1,172 @@
+"""Fetch and publish the next Quran verse to a Telegram channel."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+import requests
+
+from bot.card import generate_ayah_card
+from bot.config import Settings, load_reciters
+from bot.quran_api import Ayah, QuranApiClient, build_ayah_audio_url
+from bot.telegram_client import TelegramClient
+
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("quran_ayah_publisher")
+MAX_AUDIO_BYTES = 50 * 1024 * 1024
+
+
+def read_state(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"schema_version": 1, "next": {"surah": 1, "ayah": 1}, "published_count": 0, "last_published": None}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    nxt = data.get("next", {})
+    surah, ayah = int(nxt.get("surah", 1)), int(nxt.get("ayah", 1))
+    if not (1 <= surah <= 114 and ayah >= 1):
+        raise ValueError(f"Invalid cursor in {path}: {surah}:{ayah}")
+    return data
+
+
+def advance_cursor(ayah: Ayah) -> dict[str, int]:
+    if ayah.ayah_number < ayah.surah_ayah_count:
+        return {"surah": ayah.surah_number, "ayah": ayah.ayah_number + 1}
+    if ayah.surah_number < 114:
+        return {"surah": ayah.surah_number + 1, "ayah": 1}
+    # After An-Nas, start the next complete reading cycle from Al-Fatiha.
+    return {"surah": 1, "ayah": 1}
+
+
+def save_state(path: Path, state: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_suffix(path.suffix + ".tmp")
+    temp_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temp_path.replace(path)
+
+
+def download_audio(url: str, destination: Path, timeout: int = 60) -> Path:
+    """Download one per-ayah MP3; reject HTML/error pages and oversized files."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with requests.get(url, stream=True, timeout=(20, timeout), headers={"User-Agent": "Quran-Ayah-Publisher/1.0"}) as response:
+        response.raise_for_status()
+        content_type = response.headers.get("Content-Type", "").lower()
+        content_length = int(response.headers.get("Content-Length", "0") or 0)
+        if content_length > MAX_AUDIO_BYTES:
+            raise ValueError(f"Audio file exceeds Telegram's 50 MB limit: {content_length} bytes")
+        written = 0
+        first_chunk = b""
+        with destination.open("wb") as output:
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                if not first_chunk:
+                    first_chunk = chunk[:16]
+                written += len(chunk)
+                if written > MAX_AUDIO_BYTES:
+                    raise ValueError("Audio file exceeded the 50 MB safety limit while downloading")
+                output.write(chunk)
+    if written < 128:
+        destination.unlink(missing_ok=True)
+        raise ValueError(f"Audio response is unexpectedly small ({written} bytes): {url}")
+    if "text/html" in content_type or not (first_chunk.startswith(b"ID3") or first_chunk[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2", b"\xff\xfa")):
+        destination.unlink(missing_ok=True)
+        raise ValueError(f"The URL did not return an MP3 stream: {url}")
+    logger.info("Downloaded audio file (%d bytes) from %s", written, url)
+    return destination
+
+
+def publish_one(settings: Settings, dry_run: bool = False, manual_surah: int | None = None, manual_ayah: int | None = None) -> int:
+    reciters = load_reciters(settings.reciters_path)
+    if settings.reciter_id not in reciters:
+        raise ValueError(f"Unknown RECITER_ID '{settings.reciter_id}'. See config/reciters.json")
+    reciter = reciters[settings.reciter_id]
+    reciter_name = reciter["arabicName"]
+
+    state = read_state(settings.state_path)
+    manual_mode = manual_surah is not None or manual_ayah is not None
+    if manual_mode:
+        if manual_surah is None or manual_ayah is None:
+            raise ValueError("Provide both --surah and --ayah, or neither")
+        current = {"surah": manual_surah, "ayah": manual_ayah}
+    else:
+        current = state["next"]
+
+    logger.info("Preparing ayah %d:%d — reciter: %s", current["surah"], current["ayah"], reciter_name)
+    quran = QuranApiClient(settings.quran_api_base, settings.quran_edition, settings.request_timeout)
+    telegram = None
+    try:
+        ayah = quran.get_ayah(current["surah"], current["ayah"])
+        audio_url = build_ayah_audio_url(reciter["baseUrl"], ayah.surah_number, ayah.ayah_number)
+        settings.output_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="quran-ayah-") as temp_dir:
+            temp_path = Path(temp_dir)
+            card_path = generate_ayah_card(ayah, reciter_name, temp_path / "ayah-card.png")
+            audio_path = download_audio(audio_url, temp_path / f"{ayah.surah_number:03d}{ayah.ayah_number:03d}.mp3", settings.audio_timeout)
+
+            logger.info("Text source: %s", f"{settings.quran_api_base}/ayah/{ayah.surah_number}:{ayah.ayah_number}/{settings.quran_edition}")
+            logger.info("Audio source: %s", audio_url)
+            logger.info("Ayah text: %s", ayah.text)
+
+            if dry_run:
+                preview = settings.output_dir / "ayah-card-preview.png"
+                preview.write_bytes(card_path.read_bytes())
+                logger.info("DRY RUN: generated card at %s; Telegram was not contacted and cursor was not advanced.", preview)
+                return 0
+
+            telegram = TelegramClient(
+                settings.bot_token,
+                settings.chat_id,
+                settings.telegram_timeout,
+                inter_message_delay=settings.delay_between_posts,
+            )
+            telegram.verify_chat()
+            message_ids = telegram.publish_ayah(ayah, reciter_name, card_path, audio_path)
+
+        # Advance only after image, text (when required), and audio were all accepted by Telegram.
+        # A manual verse post is deliberately separate from the automatic reading cursor.
+        if not manual_mode:
+            state["next"] = advance_cursor(ayah)
+            state["published_count"] = int(state.get("published_count", 0)) + 1
+        state["last_published"] = {
+            "global_number": ayah.global_number,
+            "surah": ayah.surah_number,
+            "ayah": ayah.ayah_number,
+            "surah_name": ayah.surah_name,
+            "reciter_id": settings.reciter_id,
+            "audio_url": audio_url,
+            "message_ids": message_ids,
+            "published_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        if not manual_mode:
+            save_state(settings.state_path, state)
+            logger.info("Published ayah %d:%d. Next cursor: %d:%d", ayah.surah_number, ayah.ayah_number, state["next"]["surah"], state["next"]["ayah"])
+        else:
+            logger.info("Published manual ayah %d:%d without changing the automatic cursor.", ayah.surah_number, ayah.ayah_number)
+        return 0
+    finally:
+        quran.close()
+        if telegram:
+            telegram.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Publish one Quran ayah, its Arabic text, image card, and recitation to Telegram.")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch data and generate the image without contacting Telegram or advancing the cursor")
+    parser.add_argument("--surah", type=int, help="Optional manual surah number (requires --ayah)")
+    parser.add_argument("--ayah", type=int, help="Optional manual ayah number (requires --surah)")
+    args = parser.parse_args()
+    settings = Settings.from_environment(require_telegram=not args.dry_run)
+    return publish_one(settings, dry_run=args.dry_run, manual_surah=args.surah, manual_ayah=args.ayah)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

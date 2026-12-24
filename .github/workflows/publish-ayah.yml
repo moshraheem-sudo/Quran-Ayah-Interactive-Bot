@@ -1,0 +1,82 @@
+name: Publish Quran Ayah to Telegram
+
+on:
+  schedule:
+    # One verse every two hours. Change this cron to adjust the publishing rhythm.
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      surah:
+        description: "Optional surah number for a one-time manual post"
+        required: false
+        type: string
+      ayah:
+        description: "Optional ayah number (must be supplied with surah)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quran-ayah-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Arabic fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Publish one ayah
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RECITER_ID: ${{ vars.RECITER_ID || 'alafasy_128' }}
+          QURAN_API_BASE: https://api.alquran.cloud/v1
+          QURAN_EDITION: quran-uthmani
+          MANUAL_SURAH: ${{ inputs.surah }}
+          MANUAL_AYAH: ${{ inputs.ayah }}
+        run: |
+          if [ -n "$MANUAL_SURAH" ] || [ -n "$MANUAL_AYAH" ]; then
+            if [ -z "$MANUAL_SURAH" ] || [ -z "$MANUAL_AYAH" ]; then
+              echo "Both surah and ayah inputs are required for a manual post."
+              exit 1
+            fi
+            python -m bot.publisher --surah "$MANUAL_SURAH" --ayah "$MANUAL_AYAH"
+          else
+            python -m bot.publisher
+          fi
+
+      - name: Commit publishing cursor
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/state.json
+          if git diff --cached --quiet; then
+            echo "No publishing-state change to commit."
+          else
+            git commit -m "chore: update Quran ayah publishing cursor [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
