@@ -97,14 +97,33 @@ class QuranPublisherTests(unittest.TestCase):
         self.assertFalse(is_rotating)
         self.assertEqual(candidates, ["fares_abbad_64"])
 
+    def test_compact_card_is_landscape_and_themes_rotate(self):
+        from bot.card import THEMES
+        from bot.publisher import next_theme_index
+
+        short_ayah = Ayah(1, 1, 1, "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "سُورَةُ ٱلْفَاتِحَةِ", "Al-Fatiha", 7)
+        with TemporaryDirectory() as folder:
+            out_a = Path(folder) / "card-a.png"
+            out_b = Path(folder) / "card-b.png"
+            generate_ayah_card(short_ayah, "مشاري بن راشد العفاسي", out_a, theme_index=0, channel_handle="@Ayat_iiq")
+            generate_ayah_card(short_ayah, "عبد الباسط عبد الصمد", out_b, theme_index=1, channel_handle="@Ayat_iiq")
+            with Image.open(out_a) as img_a, Image.open(out_b) as img_b:
+                self.assertEqual(img_a.size, (1200, 675))
+                self.assertEqual(img_b.size, (1200, 675))
+                self.assertNotEqual(img_a.getpixel((10, 10)), img_b.getpixel((10, 10)))
+
+        self.assertGreaterEqual(len(THEMES), 6)
+        self.assertEqual(next_theme_index({"published_count": 1}), 1 % len(THEMES))
+        self.assertEqual(next_theme_index({"next_theme_index": 3}), 3)
+
     def test_long_ayah_card_is_generated_without_exceeding_canvas(self):
         long_text = " ".join(["يَا أَيُّهَا الَّذِينَ آمَنُوا"] * 90)
         ayah = Ayah(282, 2, 282, long_text, "سُورَةُ البَقَرَةِ", "Al-Baqara", 286)
         with TemporaryDirectory() as folder:
             output = Path(folder) / "long-ayah.png"
-            generate_ayah_card(ayah, "مشاري بن راشد العفاسي", output)
+            generate_ayah_card(ayah, "مشاري بن راشد العفاسي", output, theme_index=2)
             with Image.open(output) as image:
-                self.assertEqual(image.size, (1080, 1350))
+                self.assertEqual(image.size, (1200, 760))
                 self.assertEqual(image.format, "PNG")
 
     def test_quran_cycle_restarts_after_an_nas(self):

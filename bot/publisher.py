@@ -15,7 +15,7 @@ from typing import Any
 
 import requests
 
-from bot.card import generate_ayah_card
+from bot.card import THEMES, generate_ayah_card
 from bot.config import Settings, load_reciters
 from bot.quran_api import Ayah, QuranApiClient, build_ayah_audio_url
 from bot.telegram_client import TelegramClient
@@ -105,6 +105,12 @@ def next_reciter_after(pool: list[str], chosen_id: str) -> str:
     return pool[0]
 
 
+def next_theme_index(state: dict[str, Any]) -> int:
+    if "next_theme_index" in state:
+        return int(state["next_theme_index"]) % len(THEMES)
+    return int(state.get("published_count", 0)) % len(THEMES)
+
+
 def read_state(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"schema_version": 1, "next": {"surah": 1, "ayah": 1}, "published_count": 0, "last_published": None}
@@ -163,15 +169,18 @@ def download_audio(url: str, destination: Path, timeout: int = 60) -> Path:
     return destination
 
 
-def publish_one(
+def _publish_single(
     settings: Settings,
+    reciters: dict[str, dict[str, Any]],
+    quran: QuranApiClient,
+    telegram: TelegramClient | None,
+    state: dict[str, Any],
     dry_run: bool = False,
     manual_surah: int | None = None,
     manual_ayah: int | None = None,
     reciter_override: str | None = None,
-) -> int:
-    reciters = load_reciters(settings.reciters_path)
-    state = read_state(settings.state_path)
+    preview_name: str = "ayah-card-01.png",
+) -> dict[str, Any]:
     configured_reciter = (reciter_override or settings.reciter_id or "rotate").strip()
     candidates, is_rotating = select_reciter_candidates(
         reciters,
@@ -180,6 +189,8 @@ def publish_one(
         pool_ids=settings.reciter_pool or None,
     )
     rotation_pool = build_rotation_pool(reciters, settings.reciter_pool or None) if is_rotating else []
+    theme_idx = next_theme_index(state)
+    theme_name = THEMES[theme_idx].name
 
     manual_mode = manual_surah is not None or manual_ayah is not None
     if manual_mode:
@@ -190,56 +201,121 @@ def publish_one(
         current = state["next"]
 
     logger.info(
-        "Preparing ayah %d:%d — reciter mode: %s (first candidate: %s)",
+        "Preparing ayah %d:%d — theme: %s, reciter mode: %s (first candidate: %s)",
         current["surah"],
         current["ayah"],
+        theme_name,
         configured_reciter,
         candidates[0],
     )
+    ayah = quran.get_ayah(current["surah"], current["ayah"])
+    settings.output_dir.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="quran-ayah-") as temp_dir:
+        temp_path = Path(temp_dir)
+        chosen_reciter_id = ""
+        reciter_name = ""
+        audio_url = ""
+        audio_path: Path | None = None
+        last_error: Exception | None = None
+
+        for candidate_id in candidates:
+            candidate = reciters[candidate_id]
+            candidate_url = build_ayah_audio_url(candidate["baseUrl"], ayah.surah_number, ayah.ayah_number)
+            target_audio = temp_path / f"{ayah.surah_number:03d}{ayah.ayah_number:03d}.mp3"
+            try:
+                audio_path = download_audio(candidate_url, target_audio, settings.audio_timeout)
+                chosen_reciter_id = candidate_id
+                reciter_name = candidate["arabicName"]
+                audio_url = candidate_url
+                break
+            except (requests.RequestException, ValueError) as exc:
+                last_error = exc
+                logger.warning("Failed to fetch audio for reciter '%s' (%s): %s", candidate_id, candidate_url, exc)
+                continue
+
+        if audio_path is None or not chosen_reciter_id:
+            raise RuntimeError(f"Could not download audio for ayah {ayah.surah_number}:{ayah.ayah_number}") from last_error
+
+        card_path = generate_ayah_card(
+            ayah,
+            reciter_name,
+            temp_path / "ayah-card.png",
+            theme_index=theme_idx,
+            channel_handle=settings.channel_handle,
+        )
+
+        logger.info("Selected reciter: %s (%s) | Theme: %s", chosen_reciter_id, reciter_name, theme_name)
+        logger.info("Audio source: %s", audio_url)
+
+        if dry_run:
+            preview = settings.output_dir / preview_name
+            preview.write_bytes(card_path.read_bytes())
+            logger.info("DRY RUN: generated card at %s", preview)
+            # Advance only the in-memory copy so dry-run batches preview distinct ayahs, reciters & themes.
+            state["next"] = advance_cursor(ayah)
+            state["next_theme_index"] = (theme_idx + 1) % len(THEMES)
+            state["last_published"] = {"surah": ayah.surah_number, "ayah": ayah.ayah_number, "reciter_id": chosen_reciter_id}
+            if is_rotating and configured_reciter.lower() != "random":
+                state["next_reciter_id"] = next_reciter_after(rotation_pool, chosen_reciter_id)
+            return state
+
+        assert telegram is not None
+        message_ids = telegram.publish_ayah(ayah, reciter_name, card_path, audio_path)
+
+    # Advance and persist after each ayah so a later error never duplicates already-sent posts.
+    if not manual_mode:
+        state["next"] = advance_cursor(ayah)
+        state["published_count"] = int(state.get("published_count", 0)) + 1
+        state["next_theme_index"] = (theme_idx + 1) % len(THEMES)
+        if is_rotating and configured_reciter.lower() != "random":
+            state["next_reciter_id"] = next_reciter_after(rotation_pool, chosen_reciter_id)
+    state["last_published"] = {
+        "global_number": ayah.global_number,
+        "surah": ayah.surah_number,
+        "ayah": ayah.ayah_number,
+        "surah_name": ayah.surah_name,
+        "reciter_id": chosen_reciter_id,
+        "reciter_name": reciter_name,
+        "theme": theme_name,
+        "audio_url": audio_url,
+        "message_ids": message_ids,
+        "published_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    if not manual_mode:
+        save_state(settings.state_path, state)
+        logger.info(
+            "Published ayah %d:%d with %s (%s). Next cursor: %d:%d (next reciter: %s)",
+            ayah.surah_number,
+            ayah.ayah_number,
+            chosen_reciter_id,
+            theme_name,
+            state["next"]["surah"],
+            state["next"]["ayah"],
+            state.get("next_reciter_id", configured_reciter),
+        )
+    else:
+        logger.info("Published manual ayah %d:%d without changing the automatic cursor.", ayah.surah_number, ayah.ayah_number)
+    return state
+
+
+def publish_batch(
+    settings: Settings,
+    count: int | None = None,
+    dry_run: bool = False,
+    manual_surah: int | None = None,
+    manual_ayah: int | None = None,
+    reciter_override: str | None = None,
+) -> int:
+    reciters = load_reciters(settings.reciters_path)
+    state = read_state(settings.state_path)
+    manual_mode = manual_surah is not None or manual_ayah is not None
+    total = 1 if manual_mode else max(1, min(20, count if count is not None else settings.batch_size))
+
     quran = QuranApiClient(settings.quran_api_base, settings.quran_edition, settings.request_timeout)
     telegram = None
     try:
-        ayah = quran.get_ayah(current["surah"], current["ayah"])
-        settings.output_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="quran-ayah-") as temp_dir:
-            temp_path = Path(temp_dir)
-            chosen_reciter_id = ""
-            reciter_name = ""
-            audio_url = ""
-            audio_path: Path | None = None
-            last_error: Exception | None = None
-
-            for candidate_id in candidates:
-                candidate = reciters[candidate_id]
-                candidate_url = build_ayah_audio_url(candidate["baseUrl"], ayah.surah_number, ayah.ayah_number)
-                target_audio = temp_path / f"{ayah.surah_number:03d}{ayah.ayah_number:03d}.mp3"
-                try:
-                    audio_path = download_audio(candidate_url, target_audio, settings.audio_timeout)
-                    chosen_reciter_id = candidate_id
-                    reciter_name = candidate["arabicName"]
-                    audio_url = candidate_url
-                    break
-                except (requests.RequestException, ValueError) as exc:
-                    last_error = exc
-                    logger.warning("Failed to fetch audio for reciter '%s' (%s): %s", candidate_id, candidate_url, exc)
-                    continue
-
-            if audio_path is None or not chosen_reciter_id:
-                raise RuntimeError(f"Could not download audio for ayah {ayah.surah_number}:{ayah.ayah_number}") from last_error
-
-            card_path = generate_ayah_card(ayah, reciter_name, temp_path / "ayah-card.png")
-
-            logger.info("Selected reciter: %s (%s)", chosen_reciter_id, reciter_name)
-            logger.info("Text source: %s", f"{settings.quran_api_base}/ayah/{ayah.surah_number}:{ayah.ayah_number}/{settings.quran_edition}")
-            logger.info("Audio source: %s", audio_url)
-            logger.info("Ayah text: %s", ayah.text)
-
-            if dry_run:
-                preview = settings.output_dir / "ayah-card-preview.png"
-                preview.write_bytes(card_path.read_bytes())
-                logger.info("DRY RUN: generated card at %s; Telegram was not contacted and cursor was not advanced.", preview)
-                return 0
-
+        if not dry_run:
             telegram = TelegramClient(
                 settings.bot_token,
                 settings.chat_id,
@@ -247,39 +323,28 @@ def publish_one(
                 inter_message_delay=settings.delay_between_posts,
             )
             telegram.verify_chat()
-            message_ids = telegram.publish_ayah(ayah, reciter_name, card_path, audio_path)
 
-        # Advance only after image, text (when required), and audio were all accepted by Telegram.
-        # A manual verse post is deliberately separate from the automatic reading cursor.
-        if not manual_mode:
-            state["next"] = advance_cursor(ayah)
-            state["published_count"] = int(state.get("published_count", 0)) + 1
-            if is_rotating and configured_reciter.lower() != "random":
-                state["next_reciter_id"] = next_reciter_after(rotation_pool, chosen_reciter_id)
-        state["last_published"] = {
-            "global_number": ayah.global_number,
-            "surah": ayah.surah_number,
-            "ayah": ayah.ayah_number,
-            "surah_name": ayah.surah_name,
-            "reciter_id": chosen_reciter_id,
-            "reciter_name": reciter_name,
-            "audio_url": audio_url,
-            "message_ids": message_ids,
-            "published_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
-        if not manual_mode:
-            save_state(settings.state_path, state)
-            logger.info(
-                "Published ayah %d:%d with reciter %s. Next cursor: %d:%d (next reciter: %s)",
-                ayah.surah_number,
-                ayah.ayah_number,
-                chosen_reciter_id,
-                state["next"]["surah"],
-                state["next"]["ayah"],
-                state.get("next_reciter_id", configured_reciter),
+        for idx in range(total):
+            preview_name = f"ayah-card-{idx + 1:02d}.png"
+            state = _publish_single(
+                settings=settings,
+                reciters=reciters,
+                quran=quran,
+                telegram=telegram,
+                state=state,
+                dry_run=dry_run,
+                manual_surah=manual_surah if manual_mode else None,
+                manual_ayah=manual_ayah if manual_mode else None,
+                reciter_override=reciter_override,
+                preview_name=preview_name,
             )
+            if not dry_run and idx < total - 1 and settings.delay_between_ayahs > 0:
+                time.sleep(settings.delay_between_ayahs)
+
+        if dry_run:
+            logger.info("DRY RUN completed for %d ayah(s); Telegram was not contacted and state.json was unchanged.", total)
         else:
-            logger.info("Published manual ayah %d:%d without changing the automatic cursor.", ayah.surah_number, ayah.ayah_number)
+            logger.info("Batch completed: published %d ayah(s).", total)
         return 0
     finally:
         quran.close()
@@ -287,16 +352,35 @@ def publish_one(
             telegram.close()
 
 
+def publish_one(
+    settings: Settings,
+    dry_run: bool = False,
+    manual_surah: int | None = None,
+    manual_ayah: int | None = None,
+    reciter_override: str | None = None,
+) -> int:
+    return publish_batch(
+        settings,
+        count=1,
+        dry_run=dry_run,
+        manual_surah=manual_surah,
+        manual_ayah=manual_ayah,
+        reciter_override=reciter_override,
+    )
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Publish one Quran ayah, its Arabic text, image card, and recitation to Telegram.")
-    parser.add_argument("--dry-run", action="store_true", help="Fetch data and generate the image without contacting Telegram or advancing the cursor")
+    parser = argparse.ArgumentParser(description="Publish a batch of Quran ayahs, compact cards, text, and recitations to Telegram.")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch data and generate cards without contacting Telegram or changing state.json")
     parser.add_argument("--surah", type=int, help="Optional manual surah number (requires --ayah)")
     parser.add_argument("--ayah", type=int, help="Optional manual ayah number (requires --surah)")
     parser.add_argument("--reciter", type=str, help="Optional reciter ID override (or 'rotate' / 'random')")
+    parser.add_argument("--count", type=int, help="Number of sequential ayahs to publish in this run (default: BATCH_SIZE=5)")
     args = parser.parse_args()
     settings = Settings.from_environment(require_telegram=not args.dry_run)
-    return publish_one(
+    return publish_batch(
         settings,
+        count=args.count,
         dry_run=args.dry_run,
         manual_surah=args.surah,
         manual_ayah=args.ayah,

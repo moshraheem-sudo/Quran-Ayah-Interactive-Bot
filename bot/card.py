@@ -1,23 +1,137 @@
-"""Generate a polished Arabic square-ish verse card for Telegram."""
+"""Generate compact, multi-theme Arabic Quran verse cards sized cleanly for Telegram."""
 
 from __future__ import annotations
 
-import math
+from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, features
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
 from bot.quran_api import Ayah
 
-WIDTH, HEIGHT = 1080, 1350
-GOLD = (213, 180, 112)
-IVORY = (248, 241, 222)
-MUTED = (199, 205, 190)
+
+@dataclass(frozen=True)
+class CardTheme:
+    name: str
+    top: tuple[int, int, int]
+    bottom: tuple[int, int, int]
+    glow: tuple[int, int, int]
+    panel: tuple[int, int, int]
+    panel_border: tuple[int, int, int]
+    accent: tuple[int, int, int]
+    accent_soft: tuple[int, int, int]
+    text: tuple[int, int, int]
+    muted: tuple[int, int, int]
 
 
-def _rtl(text: str) -> str:
-    # Pillow RAQM performs Arabic shaping and bidirectional layout without reversing glyphs.
-    return text
+THEMES: tuple[CardTheme, ...] = (
+    CardTheme(
+        name="emerald",
+        top=(7, 34, 33),
+        bottom=(18, 72, 58),
+        glow=(40, 128, 102),
+        panel=(10, 46, 41),
+        panel_border=(96, 130, 105),
+        accent=(222, 189, 118),
+        accent_soft=(152, 134, 88),
+        text=(249, 243, 228),
+        muted=(194, 206, 194),
+    ),
+    CardTheme(
+        name="sapphire",
+        top=(10, 24, 52),
+        bottom=(22, 52, 92),
+        glow=(56, 108, 168),
+        panel=(14, 34, 68),
+        panel_border=(92, 126, 168),
+        accent=(226, 194, 128),
+        accent_soft=(144, 132, 98),
+        text=(246, 244, 236),
+        muted=(188, 203, 222),
+    ),
+    CardTheme(
+        name="amber",
+        top=(42, 24, 18),
+        bottom=(78, 44, 28),
+        glow=(154, 96, 56),
+        panel=(52, 30, 22),
+        panel_border=(150, 112, 82),
+        accent=(234, 196, 122),
+        accent_soft=(166, 132, 86),
+        text=(251, 242, 226),
+        muted=(216, 196, 174),
+    ),
+    CardTheme(
+        name="teal",
+        top=(8, 36, 44),
+        bottom=(18, 76, 86),
+        glow=(44, 140, 152),
+        panel=(12, 49, 58),
+        panel_border=(88, 138, 146),
+        accent=(228, 200, 142),
+        accent_soft=(136, 132, 102),
+        text=(246, 246, 240),
+        muted=(188, 210, 212),
+    ),
+    CardTheme(
+        name="burgundy",
+        top=(44, 16, 28),
+        bottom=(78, 28, 48),
+        glow=(152, 62, 92),
+        panel=(56, 22, 36),
+        panel_border=(148, 92, 112),
+        accent=(232, 192, 146),
+        accent_soft=(158, 120, 104),
+        text=(250, 241, 236),
+        muted=(216, 192, 198),
+    ),
+    CardTheme(
+        name="slate",
+        top=(20, 26, 34),
+        bottom=(42, 52, 66),
+        glow=(86, 108, 132),
+        panel=(28, 36, 46),
+        panel_border=(106, 120, 138),
+        accent=(220, 190, 126),
+        accent_soft=(140, 128, 98),
+        text=(248, 247, 242),
+        muted=(194, 202, 212),
+    ),
+    CardTheme(
+        name="olive",
+        top=(26, 36, 20),
+        bottom=(54, 70, 38),
+        glow=(106, 132, 74),
+        panel=(36, 48, 28),
+        panel_border=(124, 138, 96),
+        accent=(228, 198, 120),
+        accent_soft=(154, 138, 90),
+        text=(249, 244, 228),
+        muted=(204, 212, 188),
+    ),
+    CardTheme(
+        name="indigo",
+        top=(24, 20, 52),
+        bottom=(48, 38, 92),
+        glow=(104, 88, 168),
+        panel=(32, 28, 66),
+        panel_border=(116, 108, 162),
+        accent=(230, 200, 144),
+        accent_soft=(146, 132, 110),
+        text=(248, 245, 250),
+        muted=(198, 196, 222),
+    ),
+)
+
+# Landscape 16:9 stays completely uncropped inside Telegram mobile & desktop chat bubbles.
+COMPACT_WIDTH, COMPACT_HEIGHT = 1200, 675
+TALL_WIDTH, TALL_HEIGHT = 1200, 760
+
+
+def select_theme(index: int | None = None) -> CardTheme:
+    if index is None:
+        return THEMES[0]
+    return THEMES[index % len(THEMES)]
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -41,8 +155,7 @@ def _wrap_arabic(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> lis
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     for word in words:
         candidate = f"{current} {word}".strip()
-        visual = _rtl(candidate)
-        width = probe.textbbox((0, 0), visual, font=font, direction="rtl", language="ar")[2]
+        width = probe.textbbox((0, 0), candidate, font=font, direction="rtl", language="ar")[2]
         if width <= max_width or not current:
             current = candidate
         else:
@@ -53,94 +166,187 @@ def _wrap_arabic(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> lis
     return lines
 
 
-def _text_block(draw: ImageDraw.ImageDraw, text: str, center_y: int, max_width: int) -> None:
-    """Fit a readable excerpt inside the panel; the full verse is always sent in Telegram."""
-    max_lines = 9
-    max_height = 540
-    size = 66
-    lines: list[str] = []
-    font = _font(size)
+def _build_background(width: int, height: int, theme: CardTheme, variant: int) -> Image.Image:
+    # Fast vertical gradient strip resized cleanly to the target canvas.
+    strip = Image.new("RGB", (1, height))
+    strip_pixels = strip.load()
+    for y in range(height):
+        t = y / max(1, height - 1)
+        strip_pixels[0, y] = tuple(round(theme.top[i] * (1 - t) + theme.bottom[i] * t) for i in range(3))
+    bg = strip.resize((width, height), resample=Image.Resampling.BILINEAR)
 
-    while size >= 36:
+    # Soft radial ambient glow whose horizontal position shifts subtly across variants.
+    glow_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    glow_draw = ImageDraw.Draw(glow_layer)
+    cx_options = (width // 2, int(width * 0.32), int(width * 0.68))
+    cx = cx_options[variant % len(cx_options)]
+    cy = int(height * 0.34)
+    rx, ry = int(width * 0.44), int(height * 0.62)
+    glow_draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(*theme.glow, 48))
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=90))
+
+    return Image.alpha_composite(bg.convert("RGBA"), glow_layer).convert("RGB")
+
+
+def _draw_diamond(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: tuple[int, int, int]) -> None:
+    draw.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=color)
+
+
+def _fit_verse_lines(text: str, max_width: int, max_height: int, max_lines: int) -> tuple[ImageFont.FreeTypeFont, list[str], int]:
+    """Fit Quranic text inside the verse panel; exceptionally long ayahs show a clean excerpt."""
+    display_text = f"﴿ {text} ﴾"
+    font = _font(56)
+    lines: list[str] = []
+    size = 58
+    line_mult = 1.48
+
+    while size >= 30:
         font = _font(size)
-        lines = _wrap_arabic(text, font, max_width)
-        line_height = int(size * 1.42)
+        lines = _wrap_arabic(display_text, font, max_width)
+        line_height = int(size * line_mult)
         if len(lines) <= max_lines and len(lines) * line_height <= max_height:
-            break
+            return font, lines, line_height
         size -= 2
 
-    # Exceptionally long verses (notably Al-Baqarah 2:282) remain complete in
-    # the Telegram text message; the image uses a deliberate, clean preview.
-    if len(lines) > max_lines or len(lines) * int(size * 1.42) > max_height:
-        size = 36
-        font = _font(size)
-        lines = _wrap_arabic(text, font, max_width)
-        lines = lines[:max_lines]
-        if lines:
-            last = lines[-1].rstrip()
-            probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-            while last:
-                candidate = last + "..."
-                width = probe.textbbox((0, 0), candidate, font=font, direction="rtl", language="ar")[2]
-                if width <= max_width:
-                    break
-                last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
-            lines[-1] = (last + "...") if last else "..."
+    # Very long ayahs (e.g. 2:282) keep a graceful excerpt on the card while the full ayah is sent in text.
+    size = 30
+    font = _font(size)
+    line_height = int(size * line_mult)
+    raw_lines = _wrap_arabic(text, font, max_width)[:max_lines]
+    if raw_lines:
+        last = raw_lines[-1].rstrip()
+        probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+        while last:
+            candidate = f"{last} ..."
+            w = probe.textbbox((0, 0), candidate, font=font, direction="rtl", language="ar")[2]
+            if w <= max_width:
+                break
+            last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+        raw_lines[0] = f"﴿ {raw_lines[0]}"
+        raw_lines[-1] = f"{last} ... ﴾" if last else "... ﴾"
+    return font, raw_lines, line_height
 
-    line_height = int(size * 1.42)
-    total_height = len(lines) * line_height
-    y = center_y - total_height // 2
+
+def generate_ayah_card(
+    ayah: Ayah,
+    reciter_name: str,
+    output_path: Path,
+    theme_index: int | None = None,
+    channel_handle: str = "",
+) -> Path:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_index = ayah.global_number - 1 if theme_index is None else theme_index
+    theme = select_theme(resolved_index)
+
+    # Use slightly taller landscape only for longer ayahs while staying uncropped in Telegram.
+    is_long = len(ayah.text) > 190
+    width, height = (TALL_WIDTH, TALL_HEIGHT) if is_long else (COMPACT_WIDTH, COMPACT_HEIGHT)
+    image = _build_background(width, height, theme, resolved_index)
+    draw = ImageDraw.Draw(image)
+
+    # Crisp double frame with comfortable safe margins (prevents cropping on Telegram mobile).
+    outer_pad = 24
+    inner_pad = 36
+    draw.rounded_rectangle(
+        (outer_pad, outer_pad, width - outer_pad, height - outer_pad),
+        radius=26,
+        outline=theme.accent,
+        width=3,
+    )
+    draw.rounded_rectangle(
+        (inner_pad, inner_pad, width - inner_pad, height - inner_pad),
+        radius=20,
+        outline=theme.accent_soft,
+        width=1,
+    )
+
+    # Delicate diamond corner ornaments.
+    corner_offset = 60
+    for cx in (corner_offset, width - corner_offset):
+        for cy in (corner_offset, height - corner_offset):
+            _draw_diamond(draw, cx, cy, 7, theme.accent)
+            draw.line((cx - 18, cy, cx + 18, cy), fill=theme.accent_soft, width=1)
+            draw.line((cx, cy - 18, cx, cy + 18), fill=theme.accent_soft, width=1)
+
+    # Sleek header row: Surah name + ayah number.
+    surah_font = _font(36, bold=True)
+    header_y = 88
+    header_text = f"{ayah.surah_name}  •  الآية {ayah.ayah_number}"
+    draw.text(
+        (width // 2, header_y),
+        header_text,
+        font=surah_font,
+        fill=theme.accent,
+        anchor="mm",
+        direction="rtl",
+        language="ar",
+    )
+
+    # Divider with centered diamond motif under header.
+    div_y = 128
+    draw.line((220, div_y, width // 2 - 22, div_y), fill=theme.accent_soft, width=2)
+    draw.line((width // 2 + 22, div_y, width - 220, div_y), fill=theme.accent_soft, width=2)
+    _draw_diamond(draw, width // 2, div_y, 6, theme.accent)
+
+    # Central verse panel filling the card cleanly with no awkward empty void.
+    panel_top = 152
+    panel_bottom = height - 102
+    panel_left = 74
+    panel_right = width - 74
+    draw.rounded_rectangle(
+        (panel_left, panel_top, panel_right, panel_bottom),
+        radius=24,
+        fill=theme.panel,
+        outline=theme.panel_border,
+        width=2,
+    )
+
+    max_lines = 6 if is_long else 4
+    panel_height = panel_bottom - panel_top
+    font, lines, line_height = _fit_verse_lines(
+        ayah.text,
+        max_width=(panel_right - panel_left) - 96,
+        max_height=panel_height - 56,
+        max_lines=max_lines,
+    )
+    total_text_height = len(lines) * line_height
+    center_y = (panel_top + panel_bottom) // 2
+    y = center_y - total_text_height // 2
     for line in lines:
-        draw.text((WIDTH // 2, y), _rtl(line), font=font, fill=IVORY, anchor="mt", stroke_width=0, direction="rtl", language="ar")
+        draw.text(
+            (width // 2, y),
+            line,
+            font=font,
+            fill=theme.text,
+            anchor="mt",
+            direction="rtl",
+            language="ar",
+        )
         y += line_height
 
+    # Compact footer inside safe frame.
+    footer_y = height - 68
+    footer_font = _font(24)
+    footer_parts = [f"تلاوة القارئ: {reciter_name}", "رواية حفص عن عاصم"]
+    draw.text(
+        (width // 2, footer_y),
+        "  •  ".join(footer_parts),
+        font=footer_font,
+        fill=theme.muted,
+        anchor="mm",
+        direction="rtl",
+        language="ar",
+    )
 
-def generate_ayah_card(ayah: Ayah, reciter_name: str, output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    image = Image.new("RGB", (WIDTH, HEIGHT), (9, 35, 32))
-    pixels = image.load()
-    top = (7, 28, 31)
-    bottom = (19, 73, 59)
-    for y in range(HEIGHT):
-        t = y / max(1, HEIGHT - 1)
-        color = tuple(round(top[i] * (1 - t) + bottom[i] * t) for i in range(3))
-        for x in range(WIDTH):
-            glow = max(0.0, 1.0 - math.sqrt(((x - WIDTH / 2) / 760) ** 2 + ((y - 410) / 900) ** 2))
-            pixels[x, y] = tuple(min(255, round(color[i] + glow * (7 if i == 1 else 3))) for i in range(3))
+    if channel_handle:
+        handle_font = _font(19, bold=True)
+        draw.text(
+            (84, footer_y),
+            channel_handle,
+            font=handle_font,
+            fill=theme.accent_soft,
+            anchor="lm",
+        )
 
-    draw = ImageDraw.Draw(image)
-    # Double ornamental frame with restrained corner motifs.
-    draw.rounded_rectangle((34, 34, WIDTH - 34, HEIGHT - 34), radius=34, outline=GOLD, width=3)
-    draw.rounded_rectangle((51, 51, WIDTH - 51, HEIGHT - 51), radius=27, outline=(114, 133, 104), width=1)
-    for x in (93, WIDTH - 93):
-        for y in (96, HEIGHT - 96):
-            draw.ellipse((x - 8, y - 8, x + 8, y + 8), fill=GOLD)
-            draw.line((x - 26, y, x + 26, y), fill=GOLD, width=1)
-            draw.line((x, y - 26, x, y + 26), fill=GOLD, width=1)
-
-    # Header.
-    header_font = _font(36, bold=True)
-    draw.text((WIDTH // 2, 132), _rtl("آيَةٌ مِنَ الْقُرْآنِ الْكَرِيمِ"), font=header_font, fill=GOLD, anchor="mm", direction="rtl", language="ar")
-    draw.line((300, 184, WIDTH - 300, 184), fill=(139, 129, 87), width=2)
-
-    surah_font = _font(54, bold=True)
-    draw.text((WIDTH // 2, 260), _rtl(ayah.surah_name), font=surah_font, fill=IVORY, anchor="mm", direction="rtl", language="ar")
-    sub_font = _font(28)
-    draw.text((WIDTH // 2, 315), _rtl(f"الآية رقم {ayah.ayah_number}"), font=sub_font, fill=MUTED, anchor="mm", direction="rtl", language="ar")
-
-    # Central verse panel.
-    draw.rounded_rectangle((106, 392, WIDTH - 106, 1065), radius=34, fill=(12, 48, 43), outline=(99, 125, 92), width=2)
-    draw.ellipse((WIDTH // 2 - 44, 360, WIDTH // 2 + 44, 448), fill=(18, 67, 56), outline=GOLD, width=3)
-    number_font = _font(35, bold=True)
-    draw.text((WIDTH // 2, 404), str(ayah.ayah_number), font=number_font, fill=GOLD, anchor="mm")
-    _text_block(draw, ayah.text, center_y=735, max_width=790)
-
-    draw.line((225, 1120, WIDTH - 225, 1120), fill=(139, 129, 87), width=2)
-    footer_font = _font(30)
-    draw.text((WIDTH // 2, 1178), _rtl(f"تلاوة القارئ: {reciter_name}"), font=footer_font, fill=IVORY, anchor="mm", direction="rtl", language="ar")
-    tiny_font = _font(24)
-    draw.text((WIDTH // 2, 1242), _rtl("رواية حفص عن عاصم"), font=tiny_font, fill=MUTED, anchor="mm", direction="rtl", language="ar")
-
-    # Soft finishing pass keeps the frame crisp while slightly softening the background texture.
     image.save(output_path, format="PNG", optimize=True)
     return output_path

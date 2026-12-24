@@ -101,12 +101,13 @@ class TelegramClient:
         card_path: Path,
         audio_path: Path,
     ) -> dict[str, int]:
-        """Publish image first, then long text when needed, then audio as a reply."""
-        meta = f"📖 <b>{_escape(ayah.surah_name)}</b> — الآية {ayah.ayah_number}\n🎙 <i>{_escape(reciter_name)}</i>"
-        verse_line = _escape(ayah.text)
-        caption_with_verse = f"{meta}\n\n{verse_line}"
-        include_verse_in_caption = len(caption_with_verse) <= 950
-        photo_caption = caption_with_verse if include_verse_in_caption else meta
+        """Publish compact card first, full text when needed, then audio as a reply."""
+        verse_block = f"﴿ {_escape(ayah.text)} ﴾"
+        meta = f"📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>\n🎙 <i>{_escape(reciter_name)}</i>"
+        footer = "#آيات_القرآن_الكريم"
+        caption_with_verse = f"{verse_block}\n\n{meta}\n{footer}"
+        include_verse_in_caption = len(caption_with_verse) <= 980
+        photo_caption = caption_with_verse if include_verse_in_caption else f"{meta}\n{footer}"
         photo = self._post_file(
             "sendPhoto",
             "photo",
@@ -124,7 +125,7 @@ class TelegramClient:
                 "sendMessage",
                 {
                     "chat_id": self.chat_id,
-                    "text": f"{meta}\n\n{verse_line}",
+                    "text": f"{verse_block}\n\n{meta}\n{footer}",
                     "parse_mode": "HTML",
                     "reply_parameters": {"message_id": photo_id},
                     "disable_web_page_preview": True,
@@ -134,7 +135,7 @@ class TelegramClient:
             if self.inter_message_delay:
                 time.sleep(self.inter_message_delay)
 
-        audio_caption = f"🎧 <b>التلاوة القرآنية</b>\n{_escape(ayah.surah_name)} — الآية {ayah.ayah_number}\nالقارئ: {_escape(reciter_name)}"
+        audio_caption = f"🎧 <b>تلاوة:</b> {_escape(ayah.surah_name)} — الآية {ayah.ayah_number}"
         audio = self._post_file(
             "sendAudio",
             "audio",

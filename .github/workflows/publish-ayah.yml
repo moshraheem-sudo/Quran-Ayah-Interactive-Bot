@@ -18,6 +18,10 @@ on:
         description: "Optional reciter ID override (e.g. abdulbasit_murattal_192, fares_abbad_64, rotate, random)"
         required: false
         type: string
+      count:
+        description: "Optional number of ayahs to publish in this run (default: BATCH_SIZE=5)"
+        required: false
+        type: string
       dry_run:
         description: "Generate the card and verify APIs/audio without sending to Telegram"
         required: false
@@ -86,18 +90,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Publish one ayah
+      - name: Publish batch of ayahs
         if: steps.config.outputs.ready == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           RECITER_ID: ${{ vars.RECITER_ID || 'rotate' }}
           RECITER_POOL: ${{ vars.RECITER_POOL }}
+          BATCH_SIZE: ${{ vars.BATCH_SIZE || '5' }}
           QURAN_API_BASE: https://api.alquran.cloud/v1
           QURAN_EDITION: quran-uthmani
           MANUAL_SURAH: ${{ inputs.surah }}
           MANUAL_AYAH: ${{ inputs.ayah }}
           MANUAL_RECITER: ${{ inputs.reciter_id }}
+          MANUAL_COUNT: ${{ inputs.count }}
           DRY_RUN: ${{ steps.config.outputs.dry_run }}
         run: |
           set --
@@ -106,6 +112,9 @@ jobs:
           fi
           if [ -n "$MANUAL_RECITER" ]; then
             set -- "$@" --reciter "$MANUAL_RECITER"
+          fi
+          if [ -n "$MANUAL_COUNT" ]; then
+            set -- "$@" --count "$MANUAL_COUNT"
           fi
           if [ -n "$MANUAL_SURAH" ] || [ -n "$MANUAL_AYAH" ]; then
             if [ -z "$MANUAL_SURAH" ] || [ -z "$MANUAL_AYAH" ]; then
@@ -116,12 +125,12 @@ jobs:
           fi
           python -m bot.publisher "$@"
 
-      - name: Upload dry-run card preview
+      - name: Upload dry-run card previews
         if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ayah-card-preview
-          path: build/ayah-card-preview.png
+          name: ayah-card-previews
+          path: build/ayah-card-*.png
           if-no-files-found: error
 
       - name: Commit publishing cursor
