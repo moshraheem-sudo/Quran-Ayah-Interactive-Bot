@@ -344,6 +344,55 @@ def _publish_single(
     return state
 
 
+PRIORITY_MINSHAWI = "minshawi_murattal_128"
+PRIORITY_ABDULBASIT = "abdulbasit_murattal_192"
+
+
+def _build_weighted_batch_reciters(
+    reciters: dict[str, dict[str, Any]],
+    total: int,
+    state: dict[str, Any],
+    pool_ids: tuple[str, ...] | list[str] | None = None,
+) -> list[str]:
+    """Build an interleaved per-batch reciter list: 25% Minshawi, 25% Abdul Basit, 50% others."""
+    if pool_ids or total < 4:
+        return []
+    if PRIORITY_MINSHAWI not in reciters or PRIORITY_ABDULBASIT not in reciters:
+        return []
+    others = [rid for rid in build_rotation_pool(reciters) if rid not in (PRIORITY_MINSHAWI, PRIORITY_ABDULBASIT)]
+    if not others:
+        return []
+
+    n_minshawi = total // 4
+    n_abdulbasit = total // 4
+    n_others = total - n_minshawi - n_abdulbasit
+
+    start_id = state.get("next_reciter_id")
+    if start_id in others:
+        start_idx = others.index(start_id)
+    else:
+        start_idx = int(state.get("published_count", 0)) % len(others)
+    rotated_others = [others[(start_idx + i) % len(others)] for i in range(n_others)]
+
+    # Interleave: Minshawi, Other, Abdul Basit, Other, ...
+    result: list[str] = []
+    mi = ai = oi = 0
+    while len(result) < total:
+        if mi < n_minshawi:
+            result.append(PRIORITY_MINSHAWI)
+            mi += 1
+        if oi < len(rotated_others):
+            result.append(rotated_others[oi])
+            oi += 1
+        if ai < n_abdulbasit:
+            result.append(PRIORITY_ABDULBASIT)
+            ai += 1
+        if oi < len(rotated_others):
+            result.append(rotated_others[oi])
+            oi += 1
+    return result[:total]
+
+
 def publish_batch(
     settings: Settings,
     count: int | None = None,
@@ -356,6 +405,10 @@ def publish_batch(
     state = read_state(settings.state_path)
     manual_mode = manual_surah is not None or manual_ayah is not None
     total = 1 if manual_mode else max(1, min(30, count if count is not None else settings.batch_size))
+    configured_mode = (reciter_override or settings.reciter_id or "rotate").strip().lower()
+    batch_schedule: list[str] = []
+    if not manual_mode and not reciter_override and configured_mode in ROTATION_MODES:
+        batch_schedule = _build_weighted_batch_reciters(reciters, total, state, settings.reciter_pool or None)
 
     quran = QuranApiClient(settings.quran_api_base, settings.quran_edition, settings.request_timeout)
     telegram = None
@@ -371,6 +424,7 @@ def publish_batch(
 
         for idx in range(total):
             preview_name = f"ayah-card-{idx + 1:02d}.png"
+            slot_reciter = batch_schedule[idx] if idx < len(batch_schedule) else reciter_override
             state = _publish_single(
                 settings=settings,
                 reciters=reciters,
@@ -380,7 +434,7 @@ def publish_batch(
                 dry_run=dry_run,
                 manual_surah=manual_surah if manual_mode else None,
                 manual_ayah=manual_ayah if manual_mode else None,
-                reciter_override=reciter_override,
+                reciter_override=slot_reciter,
                 preview_name=preview_name,
             )
             if not dry_run and idx < total - 1 and settings.delay_between_ayahs > 0:

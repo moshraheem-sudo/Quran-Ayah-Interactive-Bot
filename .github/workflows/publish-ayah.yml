@@ -97,7 +97,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           RECITER_ID: ${{ vars.RECITER_ID || 'rotate' }}
           RECITER_POOL: ${{ vars.RECITER_POOL }}
-          BATCH_SIZE: ${{ vars.BATCH_SIZE || '10' }}
+          BATCH_SIZE: ${{ vars.BATCH_SIZE || '20' }}
           PUBLISH_ORDER: ${{ vars.PUBLISH_ORDER || 'varied' }}
           CHANNEL_HANDLE: ${{ vars.CHANNEL_HANDLE }}
           QURAN_API_BASE: https://api.alquran.cloud/v1

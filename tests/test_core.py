@@ -189,5 +189,20 @@ class QuranPublisherTests(unittest.TestCase):
         self.assertEqual(advance_cursor(last_ayah), {"surah": 1, "ayah": 1})
 
 
+    def test_weighted_batch_reciters_distribution(self):
+        from bot.publisher import PRIORITY_ABDULBASIT, PRIORITY_MINSHAWI, _build_weighted_batch_reciters
+
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        schedule = _build_weighted_batch_reciters(catalog, 20, {})
+        self.assertEqual(len(schedule), 20)
+        self.assertEqual(schedule.count(PRIORITY_MINSHAWI), 5)
+        self.assertEqual(schedule.count(PRIORITY_ABDULBASIT), 5)
+        others = [r for r in schedule if r not in (PRIORITY_MINSHAWI, PRIORITY_ABDULBASIT)]
+        self.assertEqual(len(others), 10)
+        # Ensure consecutive items are never identical.
+        for a, b in zip(schedule, schedule[1:]):
+            self.assertNotEqual(a, b)
+
+
 if __name__ == "__main__":
     unittest.main()
