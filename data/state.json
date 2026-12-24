@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 2,
-    "ayah": 213
+    "surah": 68,
+    "ayah": 11
   },
-  "published_count": 106,
+  "published_count": 116,
   "last_published": {
-    "global_number": 219,
-    "surah": 2,
-    "ayah": 212,
-    "surah_name": "سُورَةُ البَقَرَةِ",
-    "reciter_id": "maher_almuaiqly_128",
-    "reciter_name": "ماهر المعيقلي",
+    "global_number": 5281,
+    "surah": 68,
+    "ayah": 10,
+    "surah_name": "سُورَةُ القَلَمِ",
+    "reciter_id": "minshawi_murattal_128",
+    "reciter_name": "محمد صديق المنشاوي",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/002212.mp3",
+    "audio_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/068010.mp3",
     "message_ids": {
-      "photo_message_id": 213,
-      "text_message_id": 213,
-      "audio_message_id": 214
+      "photo_message_id": 233,
+      "text_message_id": 233,
+      "audio_message_id": 234
     },
-    "published_at_utc": "2026-12-24T22:21:24Z"
+    "published_at_utc": "2026-12-24T22:31:38Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "abu_bakr_shatri_128",
-  "varied_position": 106,
+  "next_reciter_id": "alafasy_128",
+  "varied_position": 116,
   "cycle": 1
 }
