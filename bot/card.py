@@ -207,6 +207,75 @@ def _wrap_arabic(text: str, font: ImageFont.FreeTypeFont, max_width: int) -> lis
     return lines
 
 
+_TATWEEL = "\u0640"
+_ARABIC_MARKS = set("\u0610\u0611\u0612\u0613\u0614\u0615\u0616\u0617\u0618\u0619\u061a\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0653\u0654\u0655\u0656\u0657\u0658\u0659\u065a\u065b\u065c\u065d\u065e\u065f\u0670\u06d6\u06d7\u06d8\u06d9\u06da\u06db\u06dc\u06df\u06e0\u06e1\u06e2\u06e3\u06e4\u06e7\u06e8\u06ea\u06eb\u06ec\u06ed")
+_KASHIDA_AFTER = set("بتثجحخسشصضطظعغفقكلمنهيئ")
+_ARABIC_LETTERS = _KASHIDA_AFTER | set("اأإآٱدذرزوؤةى")
+
+
+def _justify_kashida_line(
+    line: str,
+    font: ImageFont.FreeTypeFont,
+    target_width: int,
+    max_per_line: int = 10,
+) -> str:
+    """Conservatively add tatweel (ـ) after valid dual-joining letters to gently justify a non-last line."""
+    probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    cur_w = probe.textbbox((0, 0), line, font=font, direction="rtl", language="ar")[2]
+    if cur_w <= 0 or cur_w >= target_width - 4 or cur_w < int(target_width * 0.68):
+        return line
+
+    chars = list(line)
+    slots: list[int] = []
+    i = 0
+    while i < len(chars):
+        ch = chars[i]
+        if ch in _KASHIDA_AFTER:
+            j = i + 1
+            while j < len(chars) and chars[j] in _ARABIC_MARKS:
+                j += 1
+            if j < len(chars) and chars[j] in _ARABIC_LETTERS:
+                if not (ch == "ل" and chars[j] in "اأإآٱ"):
+                    slots.append(j)
+            i = j
+            continue
+        i += 1
+
+    if not slots:
+        return line
+
+    slots = list(reversed(slots))
+    counts = [0] * len(slots)
+    added = 0
+    while added < max_per_line:
+        progressed = False
+        for idx in range(len(slots)):
+            if added >= max_per_line:
+                break
+            counts[idx] += 1
+            out = chars[:]
+            for s_pos, cnt in sorted(zip(slots, counts), key=lambda item: item[0], reverse=True):
+                if cnt:
+                    out.insert(s_pos, _TATWEEL * cnt)
+            candidate = "".join(out)
+            cand_w = probe.textbbox((0, 0), candidate, font=font, direction="rtl", language="ar")[2]
+            if cand_w > target_width:
+                counts[idx] -= 1
+                continue
+            added += 1
+            progressed = True
+            if cand_w >= target_width - 6:
+                return candidate
+        if not progressed:
+            break
+
+    out = chars[:]
+    for s_pos, cnt in sorted(zip(slots, counts), key=lambda item: item[0], reverse=True):
+        if cnt:
+            out.insert(s_pos, _TATWEEL * cnt)
+    return "".join(out)
+
+
 def _sanitize_arabic_ui_text(text: str) -> str:
     """Replace punctuation missing from NotoNaskhArabic with native glyphs to avoid tofu boxes."""
     cleaned = (
@@ -436,12 +505,18 @@ def generate_ayah_card(
 
     max_lines = 10 if is_long else 7
     panel_height = panel_bottom - panel_top
+    verse_max_width = (panel_right - panel_left) - 72
     font, lines, line_height = _fit_verse_lines(
         ayah.text,
-        max_width=(panel_right - panel_left) - 72,
+        max_width=verse_max_width,
         max_height=panel_height - 56,
         max_lines=max_lines,
     )
+    if len(lines) > 1:
+        lines = [
+            _justify_kashida_line(line, font, verse_max_width) if idx < len(lines) - 1 else line
+            for idx, line in enumerate(lines)
+        ]
 
     # Center vertically using actual rendered glyph bounds rather than nominal line_height.
     boxes = [
