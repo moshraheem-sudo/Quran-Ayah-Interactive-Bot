@@ -1,98 +1,77 @@
-# ناشر آيات القرآن الكريم إلى تيليغرام
+# ناشر وبوت آيات القرآن الكريم إلى تيليغرام
 
-بوت Python ينشر دفعة من **5 آيات قرآنية في كل تشغيل** (كل 10 دقائق افتراضياً)، مع بطاقة PNG أفقية مدمجة تظهر كاملة وواضحة داخل تيليغرام بألوان متجددة تلقائياً، والنص القرآني بالرسم العثماني، وتسجيل MP3 مستقل لكل آية مع التنويع التلقائي بين القرّاء الـ 15.
+مشروع Python لنشر آيات القرآن الكريم تلقائياً إلى قناة تيليغرام **آيات القرآن الكريم** (`@Ayat_iiq`) كل 10 دقائق، مع بطاقة PNG جميلة بألوان متجددة، والنص القرآني بالرسم العثماني، وتلاوة MP3 مستقلة لكل آية بتنويع تلقائي بين القرّاء الـ 15، إضافةً إلى وحدة بوت تفاعلي (`@AuataiQ_bot`) لتصفح القراء والروايات والسور والبحث.
 
-## ما الذي يفعله؟
+## ما الذي يفعله المشروع؟
 
-- يجلب النص وبيانات السورة والآية من Al-Quran Cloud API، بإصدار `quran-uthmani`.
-- يبني رابط الصوت وفق النمط الموجود في مشروع [Quran-Tajweed](https://github.com/moshraheem-sudo/Quran-Tajweed):
+### 1. النشر التلقائي إلى القناة (`bot/publisher.py`)
+- يجلب النص وبيانات السورة والآية من [Al-Quran Cloud API](https://alquran.cloud/api) بإصدار `quran-uthmani`.
+- يبني رابط الصوت وفق نمط EveryAyah.com:
   `https://everyayah.com/data/{reciter-folder}/{SSS}{AAA}.mp3`
-- يحمّل ملف MP3 ويتحقق من أنه ملف صوتي حقيقي وأقل من حد Telegram البالغ 50 MB، مع بديل احتياطي تلقائي في حال تعذّر تحميل ملف قارئ معين.
-- ينشئ بطاقة قرآنية عربية **أفقية مدمجة** (`1200×675` للآيات العادية و`1200×760` للطويلة) تظهر **كاملة بدون اقتصاص** داخل تيليغرام على الهاتف والحاسوب، ويبدّل تلقائياً بين **10 تصاميم لونية متجددة** (8 داكنة هادئة: الزمردي، الكحلي، البرغندي، التركواز، العنبر، الزيتوني، النيلي، الفحمي + تصميمين فاتحين: الرق الدافئ واللؤلؤي) مع 3 أنماط للزخارف الجانبية.
-- ينسّق منشور تيليغرام بشكل جميل داخل أقواس قرآنية `﴿ ... ﴾` مع اسم السورة ورقم الآية واسم القارئ، ثم يرسل التلاوة الصوتية كردّ مرتبط بالمنشور.
-- يحفظ موضع النشر والقارئ واللون التالي في `data/state.json` بعد كل آية تنجح، لمنع التكرار تماماً.
-- ينشر **5 آيات كل 10 دقائق** تلقائياً عبر GitHub Actions (قابل للتعديل عبر متغير `BATCH_SIZE`).
+- يحمّل ملف MP3 ويتحقق من سلامته وحجمه (أقل من 50 MB) مع بديل احتياطي تلقائي في حال تعذّر التحميل.
+- ينشئ بطاقة قرآنية عربية متناسقة ويبدّل تلقائياً بين **10 تصاميم لونية متجددة**.
+- ينسّق منشور تيليغرام بشكل مرتب داخل أقواس قرآنية `﴿ ... ﴾` مع اسم السورة ورقم الآية ومعرّف القناة `@Ayat_iiq` ومعرّف البوت `@AuataiQ_bot` (ويظهر اسم القارئ على المقطع الصوتي فقط بدون تكراره في نص الآية).
+- يحفظ موضع النشر والقارئ واللون التالي في `data/state.json` بعد كل آية تنجح لمنع التكرار.
+- يعمل بانتظام كل **10 دقائق** عبر **GitHub Actions + `cron-job.org`**.
 
-## مصادر البيانات والصوت
-
-**النص:** `GET https://api.alquran.cloud/v1/ayah/{surah}:{ayah}/quran-uthmani` — لا يحتاج مفتاح API.
-
-**الصوت:** ملفات EveryAyah.com مقسمة آيةً بآية. يتكون اسم الملف من رقم السورة بثلاث خانات ثم رقم الآية بثلاث خانات، مثل `001001.mp3` و`002255.mp3`.
-
-**قائمة القرّاء:** مقتبسة بياناتياً من `shared/data/reciters.json` في مشروع Quran-Tajweed، مع الاحتفاظ بمعرّفات القرّاء ومجلدات EveryAyah وأسمائهم.
+### 2. البوت التفاعلي (`bot/interactive_bot.py`) — اختياري ومستقل عن القناة
+- معزول تماماً عن قناة `@Ayat_iiq` ولا يغيّر `data/state.json`.
+- يتيح عبر قائمة `/start`:
+  - **القراء والروايات (`config/reciters_library.json`):** اختيار القارئ ثم الرواية (مثل عبد الباسط: مجود / مرتل حفص / ورش، الحصري، المنشاوي، وغيرهم).
+  - **تلاوات صوتية كاملة أو آية محددة** مع رابط تحميل MP3 مباشر.
+  - **قراءة المصحف الشريف كاملاً** داخل البوت مقسماً تلقائياً إلى صفحات.
+  - **البحث عن آية قرآنية** بالكلمات العربية أو برقم السورة والآية مثل `2:255`.
 
 ## الإعداد على GitHub
 
-1. أنشئ بوتاً من [@BotFather](https://t.me/BotFather)، وأضفه مشرفاً إلى قناة تيليغرام مع صلاحية **Post Messages**.
-2. في مستودع [`Quran-Ayah-Telegram-Bot`](https://github.com/moshraheem-sudo/Quran-Ayah-Telegram-Bot) افتح **Settings → Secrets and variables → Actions → New repository secret** وأضف:
+1. في مستودع [`Quran-Ayah-Interactive-Bot`](https://github.com/moshraheem-sudo/Quran-Ayah-Interactive-Bot) افتح **Settings → Secrets and variables → Actions** وأضف:
 
    | Secret | القيمة |
    |---|---|
-   | `TELEGRAM_BOT_TOKEN` | رمز البوت من BotFather |
-   | `TELEGRAM_CHAT_ID` | `@ChannelUsername` للقناة العامة، أو المعرّف الرقمي `-100...` للقناة الخاصة |
+   | `TELEGRAM_BOT_TOKEN` | رمز البوت من `@BotFather` |
+   | `TELEGRAM_CHAT_ID` | `@Ayat_iiq` (أو المعرّف الرقمي `-100...` للقناة الخاصة) |
 
-3. (اختياري) من **Settings → Secrets and variables → Actions → Variables** يمكنك ضبط:
-   - `RECITER_ID`: الافتراضي **`rotate`** للتنويع التلقائي بين جميع القرّاء الـ 15 بدون تكرار قارئ مرتين متتاليتين (مع المباعدة تلقائياً بين روايتي الحصري). كما يدعم **`random`** (عشوائي بدون تكرار متتالي) أو تثبيت معرّف قارئ محدد مثل `abdulbasit_murattal_192`.
-   - `RECITER_POOL`: (اختياري) قائمة معرّفات مفصولة بفاصلة لتحديد قرّاء معينين فقط للتنويع بينهم.
-   - `BATCH_SIZE`: (اختياري) عدد الآيات المتتالية في كل تشغيل؛ الافتراضي **`5`**.
-   - `CHANNEL_HANDLE`: (اختياري) معرّف القناة المعروض أسفل البطاقة (يؤخذ تلقائياً من `TELEGRAM_CHAT_ID` إذا بدأ بـ `@`).
-4. صلاحية **Read and write permissions** مفعّلة في **Settings → Actions → General → Workflow permissions** حتى يحفظ GitHub Actions موضع الآية في `data/state.json`.
-5. افتح **Actions → Publish Quran Ayah to Telegram → Run workflow** لتجربة أول نشر (يمكن تفعيل خيار `dry_run` للتجربة بدون إرسال إلى تيليغرام). بعد إضافة أسرار تيليغرام سيعمل تلقائياً كل 10 دقائق.
+2. المتغيرات الاختيارية (**Variables**):
+   - `CHANNEL_HANDLE`: `@Ayat_iiq`
+   - `RECITER_ID`: الافتراضي `rotate` (أو `random` أو معرّف قارئ محدد من `config/reciters.json`).
+   - `BATCH_SIZE`: عدد الآيات في كل تشغيل (الافتراضي `10`).
+   - `PUBLISH_ORDER`: الافتراضي `varied` (أو `sequential`).
+3. فعّل **Read and write permissions** في **Settings → Actions → General → Workflow permissions** ليحفظ GitHub Actions مؤشر `data/state.json`.
 
-> لا تضع `TELEGRAM_BOT_TOKEN` داخل ملفات المشروع أو في commits. استخدم GitHub Secrets فقط.
+> لا تضع أي توكن (`TELEGRAM_BOT_TOKEN` أو GitHub PAT) داخل الكود أو ملفات المستودع؛ استخدم GitHub Secrets فقط.
 
-## القرّاء المتاحون
+## الجدولة الدقيقة كل 10 دقائق (`cron-job.org`)
 
-راجع `config/reciters.json` (جميعهم 15 قارئاً مفعّلين في وضع التنويع التلقائي `rotate`). أمثلة على المعرّفات:
+لتفادي تأخير جدولة GitHub Actions الافتراضية، يمكنك تفعيل مهمة `POST` كل 10 دقائق في `cron-job.org`:
 
-- `alafasy_128` — مشاري بن راشد العفاسي
-- `husary_128` — محمود خليل الحصري (المرتل)
-- `husary_muallim_128` — الحصري (المصحف المعلم)
-- `abdulbasit_murattal_192` — عبد الباسط عبد الصمد
-- `minshawi_murattal_128` — محمد صديق المنشاوي
-- `fares_abbad_64` — فارس عباد
-- `maher_almuaiqly_128` — ماهر المعيقلي
+- **URL:**
+  `https://api.github.com/repos/moshraheem-sudo/Quran-Ayah-Interactive-Bot/actions/workflows/publish-ayah.yml/dispatches`
+- **Headers:**
+  - `Accept`: `application/vnd.github+json`
+  - `Authorization`: `Bearer <FINE_GRAINED_GITHUB_TOKEN>` (بصلاحية `Actions: Read and write` فقط)
+  - `User-Agent`: `cron-job-org`
+  - `Content-Type`: `application/json`
+- **Body:** `{"ref":"main"}`
 
-## التشغيل محلياً
-
-يتطلب Python 3.11 أو أحدث، ووجود خط عربي مثل Noto Naskh Arabic.
+## التشغيل المحلي والاختبارات
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# املأ TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID داخل .env
-python -m bot.publisher
-```
-
-توليد البطاقة وفحص المصدرين دون إرسال شيء إلى تيليغرام:
-
-```bash
+# تشغيل نشر تجريبي بدون إرسال إلى تيليغرام
 python -m bot.publisher --dry-run
-```
 
-نشر آية محددة لمرة واحدة، دون تغيير المؤشر التلقائي:
-
-```bash
-python -m bot.publisher --surah 2 --ayah 255
-```
-
-## تخصيص الجدولة والقارئ
-
-- غيّر cron في `.github/workflows/publish-ayah.yml` لتعديل تكرار النشر.
-- غيّر متغير Actions `RECITER_ID` لاختيار قارئ مختلف.
-- يبدأ المؤشر من الفاتحة 1:1 ويتقدم آيةً آية حتى الناس 114:6، ثم يبدأ دورة جديدة من البداية.
-- المدخلات اليدوية `surah` و`ayah` في `workflow_dispatch` تنشر آية محددة دون تغيير مؤشر القراءة المستمر.
-
-## الاختبارات
-
-```bash
+# تشغيل الاختبارات
 python -m unittest discover -s tests -v
 ```
 
-## ملاحظات مهمة
+لتشغيل البوت التفاعلي على أي سيرفر خارج الشبكات التي تحجب `api.telegram.org`:
 
-- API النص مصدره Al-Quran Cloud، ويستخدم الرسم العثماني `quran-uthmani`. يوصى بمراجعة النصوص القرآنية من جهة علمية موثوقة قبل الاعتماد العام.
-- ملفات الصوت مستضافة على EveryAyah.com. تحقق من شروط الإتاحة وحقوق إعادة النشر لكل قارئ، ولا سيما عند الاستخدام التجاري.
-- يتطلب البوت اتصالاً بالإنترنت إلى Al-Quran Cloud وEveryAyah وTelegram.
+```bash
+python -m bot.interactive_bot
+```
+
+## مصادر البيانات
+
+- **النصوص القرآنية:** Al-Quran Cloud API (`quran-uthmani`).
+- **التلاوات الفردية:** EveryAyah.com.
+- **التلاوات الكاملة للسور (في البوت التفاعلي):** mp3quran.net.
