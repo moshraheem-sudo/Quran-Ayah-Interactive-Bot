@@ -27,7 +27,7 @@ def _to_arabic_indic(number: int) -> str:
 def format_ayah_caption(ayah: Ayah, reciter_name: str) -> tuple[str, str, bool]:
     """Build (photo_caption, full_text_message, verse_in_caption) with RTL anchoring."""
     rlm = "\u200f"
-    ayah_mark = f" \u06dd{_to_arabic_indic(ayah.ayah_number)}"
+    ayah_mark = f" {_to_arabic_indic(ayah.ayah_number)}"
     verse_block = f"{rlm}﴿ {_escape(ayah.text)}{ayah_mark} ﴾"
     meta = f"{rlm}📖 <b>{_escape(ayah.surah_name)}</b>  •  الآية <b>{ayah.ayah_number}</b>"
     footer = (
