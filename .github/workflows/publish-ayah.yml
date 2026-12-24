@@ -14,6 +14,10 @@ on:
         description: "Optional ayah number (must be supplied with surah)"
         required: false
         type: string
+      reciter_id:
+        description: "Optional reciter ID override (e.g. abdulbasit_murattal_192, fares_abbad_64, rotate, random)"
+        required: false
+        type: string
       dry_run:
         description: "Generate the card and verify APIs/audio without sending to Telegram"
         required: false
@@ -87,26 +91,30 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          RECITER_ID: ${{ vars.RECITER_ID || 'alafasy_128' }}
+          RECITER_ID: ${{ vars.RECITER_ID || 'rotate' }}
+          RECITER_POOL: ${{ vars.RECITER_POOL }}
           QURAN_API_BASE: https://api.alquran.cloud/v1
           QURAN_EDITION: quran-uthmani
           MANUAL_SURAH: ${{ inputs.surah }}
           MANUAL_AYAH: ${{ inputs.ayah }}
+          MANUAL_RECITER: ${{ inputs.reciter_id }}
           DRY_RUN: ${{ steps.config.outputs.dry_run }}
         run: |
-          EXTRA_ARGS=""
+          set --
           if [ "$DRY_RUN" = "true" ]; then
-            EXTRA_ARGS="--dry-run"
+            set -- "$@" --dry-run
+          fi
+          if [ -n "$MANUAL_RECITER" ]; then
+            set -- "$@" --reciter "$MANUAL_RECITER"
           fi
           if [ -n "$MANUAL_SURAH" ] || [ -n "$MANUAL_AYAH" ]; then
             if [ -z "$MANUAL_SURAH" ] || [ -z "$MANUAL_AYAH" ]; then
               echo "Both surah and ayah inputs are required for a manual post."
               exit 1
             fi
-            python -m bot.publisher $EXTRA_ARGS --surah "$MANUAL_SURAH" --ayah "$MANUAL_AYAH"
-          else
-            python -m bot.publisher $EXTRA_ARGS
+            set -- "$@" --surah "$MANUAL_SURAH" --ayah "$MANUAL_AYAH"
           fi
+          python -m bot.publisher "$@"
 
       - name: Upload dry-run card preview
         if: steps.config.outputs.ready == 'true' && steps.config.outputs.dry_run == 'true'

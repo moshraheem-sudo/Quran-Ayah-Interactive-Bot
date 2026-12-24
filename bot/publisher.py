@@ -6,8 +6,10 @@ import argparse
 import json
 import logging
 import os
+import random
 import tempfile
 import time
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,83 @@ logging.basicConfig(
 )
 logger = logging.getLogger("quran_ayah_publisher")
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
+ROTATION_MODES = {"rotate", "auto", "random"}
+
+
+def build_rotation_pool(
+    reciters: dict[str, dict[str, Any]],
+    pool_ids: tuple[str, ...] | list[str] | None = None,
+) -> list[str]:
+    """Return reciter IDs ordered so entries sharing the same mp3QuranId are spaced apart."""
+    if pool_ids:
+        unknown = [rid for rid in pool_ids if rid not in reciters]
+        if unknown:
+            raise ValueError(f"Unknown reciter ID(s) in RECITER_POOL: {', '.join(unknown)}")
+        source_ids = list(dict.fromkeys(pool_ids))
+    else:
+        source_ids = list(reciters.keys())
+
+    # Group by mp3QuranId (falls back to reciter id) and interleave round-robin
+    # so different styles of the same reciter (e.g. Al-Husary Murattal/Muallim) aren't adjacent.
+    buckets: dict[Any, deque[str]] = {}
+    for rid in source_ids:
+        key = reciters[rid].get("mp3QuranId", rid)
+        buckets.setdefault(key, deque()).append(rid)
+
+    ordered: list[str] = []
+    while any(buckets.values()):
+        for bucket in list(buckets.values()):
+            if bucket:
+                ordered.append(bucket.popleft())
+    return ordered
+
+
+def select_reciter_candidates(
+    reciters: dict[str, dict[str, Any]],
+    configured_reciter_id: str,
+    state: dict[str, Any],
+    pool_ids: tuple[str, ...] | list[str] | None = None,
+    rng: random.Random | None = None,
+) -> tuple[list[str], bool]:
+    """Return (ordered candidate reciter IDs, is_rotating)."""
+    mode = (configured_reciter_id or "rotate").strip().lower()
+    if mode not in ROTATION_MODES:
+        if configured_reciter_id not in reciters:
+            raise ValueError(f"Unknown RECITER_ID '{configured_reciter_id}'. See config/reciters.json")
+        return [configured_reciter_id], False
+
+    pool = build_rotation_pool(reciters, pool_ids)
+    last_published = state.get("last_published") or {}
+    last_id = last_published.get("reciter_id")
+
+    if mode == "random":
+        chooser = rng or random.SystemRandom()
+        others = [rid for rid in pool if rid != last_id]
+        chooser.shuffle(others)
+        if last_id in pool:
+            others.append(last_id)
+        return others, True
+
+    next_id = state.get("next_reciter_id")
+    if next_id in pool:
+        start_idx = pool.index(next_id)
+    elif last_id in pool:
+        start_idx = (pool.index(last_id) + 1) % len(pool)
+    else:
+        start_idx = 0
+
+    candidates = pool[start_idx:] + pool[:start_idx]
+    if len(candidates) > 1 and candidates[0] == last_id:
+        candidates = candidates[1:] + candidates[:1]
+    return candidates, True
+
+
+def next_reciter_after(pool: list[str], chosen_id: str) -> str:
+    if not pool:
+        return chosen_id
+    if chosen_id in pool:
+        return pool[(pool.index(chosen_id) + 1) % len(pool)]
+    return pool[0]
 
 
 def read_state(path: Path) -> dict[str, Any]:
@@ -84,14 +163,24 @@ def download_audio(url: str, destination: Path, timeout: int = 60) -> Path:
     return destination
 
 
-def publish_one(settings: Settings, dry_run: bool = False, manual_surah: int | None = None, manual_ayah: int | None = None) -> int:
+def publish_one(
+    settings: Settings,
+    dry_run: bool = False,
+    manual_surah: int | None = None,
+    manual_ayah: int | None = None,
+    reciter_override: str | None = None,
+) -> int:
     reciters = load_reciters(settings.reciters_path)
-    if settings.reciter_id not in reciters:
-        raise ValueError(f"Unknown RECITER_ID '{settings.reciter_id}'. See config/reciters.json")
-    reciter = reciters[settings.reciter_id]
-    reciter_name = reciter["arabicName"]
-
     state = read_state(settings.state_path)
+    configured_reciter = (reciter_override or settings.reciter_id or "rotate").strip()
+    candidates, is_rotating = select_reciter_candidates(
+        reciters,
+        configured_reciter,
+        state,
+        pool_ids=settings.reciter_pool or None,
+    )
+    rotation_pool = build_rotation_pool(reciters, settings.reciter_pool or None) if is_rotating else []
+
     manual_mode = manual_surah is not None or manual_ayah is not None
     if manual_mode:
         if manual_surah is None or manual_ayah is None:
@@ -100,18 +189,47 @@ def publish_one(settings: Settings, dry_run: bool = False, manual_surah: int | N
     else:
         current = state["next"]
 
-    logger.info("Preparing ayah %d:%d — reciter: %s", current["surah"], current["ayah"], reciter_name)
+    logger.info(
+        "Preparing ayah %d:%d — reciter mode: %s (first candidate: %s)",
+        current["surah"],
+        current["ayah"],
+        configured_reciter,
+        candidates[0],
+    )
     quran = QuranApiClient(settings.quran_api_base, settings.quran_edition, settings.request_timeout)
     telegram = None
     try:
         ayah = quran.get_ayah(current["surah"], current["ayah"])
-        audio_url = build_ayah_audio_url(reciter["baseUrl"], ayah.surah_number, ayah.ayah_number)
         settings.output_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="quran-ayah-") as temp_dir:
             temp_path = Path(temp_dir)
-            card_path = generate_ayah_card(ayah, reciter_name, temp_path / "ayah-card.png")
-            audio_path = download_audio(audio_url, temp_path / f"{ayah.surah_number:03d}{ayah.ayah_number:03d}.mp3", settings.audio_timeout)
+            chosen_reciter_id = ""
+            reciter_name = ""
+            audio_url = ""
+            audio_path: Path | None = None
+            last_error: Exception | None = None
 
+            for candidate_id in candidates:
+                candidate = reciters[candidate_id]
+                candidate_url = build_ayah_audio_url(candidate["baseUrl"], ayah.surah_number, ayah.ayah_number)
+                target_audio = temp_path / f"{ayah.surah_number:03d}{ayah.ayah_number:03d}.mp3"
+                try:
+                    audio_path = download_audio(candidate_url, target_audio, settings.audio_timeout)
+                    chosen_reciter_id = candidate_id
+                    reciter_name = candidate["arabicName"]
+                    audio_url = candidate_url
+                    break
+                except (requests.RequestException, ValueError) as exc:
+                    last_error = exc
+                    logger.warning("Failed to fetch audio for reciter '%s' (%s): %s", candidate_id, candidate_url, exc)
+                    continue
+
+            if audio_path is None or not chosen_reciter_id:
+                raise RuntimeError(f"Could not download audio for ayah {ayah.surah_number}:{ayah.ayah_number}") from last_error
+
+            card_path = generate_ayah_card(ayah, reciter_name, temp_path / "ayah-card.png")
+
+            logger.info("Selected reciter: %s (%s)", chosen_reciter_id, reciter_name)
             logger.info("Text source: %s", f"{settings.quran_api_base}/ayah/{ayah.surah_number}:{ayah.ayah_number}/{settings.quran_edition}")
             logger.info("Audio source: %s", audio_url)
             logger.info("Ayah text: %s", ayah.text)
@@ -136,19 +254,30 @@ def publish_one(settings: Settings, dry_run: bool = False, manual_surah: int | N
         if not manual_mode:
             state["next"] = advance_cursor(ayah)
             state["published_count"] = int(state.get("published_count", 0)) + 1
+            if is_rotating and configured_reciter.lower() != "random":
+                state["next_reciter_id"] = next_reciter_after(rotation_pool, chosen_reciter_id)
         state["last_published"] = {
             "global_number": ayah.global_number,
             "surah": ayah.surah_number,
             "ayah": ayah.ayah_number,
             "surah_name": ayah.surah_name,
-            "reciter_id": settings.reciter_id,
+            "reciter_id": chosen_reciter_id,
+            "reciter_name": reciter_name,
             "audio_url": audio_url,
             "message_ids": message_ids,
             "published_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         if not manual_mode:
             save_state(settings.state_path, state)
-            logger.info("Published ayah %d:%d. Next cursor: %d:%d", ayah.surah_number, ayah.ayah_number, state["next"]["surah"], state["next"]["ayah"])
+            logger.info(
+                "Published ayah %d:%d with reciter %s. Next cursor: %d:%d (next reciter: %s)",
+                ayah.surah_number,
+                ayah.ayah_number,
+                chosen_reciter_id,
+                state["next"]["surah"],
+                state["next"]["ayah"],
+                state.get("next_reciter_id", configured_reciter),
+            )
         else:
             logger.info("Published manual ayah %d:%d without changing the automatic cursor.", ayah.surah_number, ayah.ayah_number)
         return 0
@@ -163,9 +292,16 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Fetch data and generate the image without contacting Telegram or advancing the cursor")
     parser.add_argument("--surah", type=int, help="Optional manual surah number (requires --ayah)")
     parser.add_argument("--ayah", type=int, help="Optional manual ayah number (requires --surah)")
+    parser.add_argument("--reciter", type=str, help="Optional reciter ID override (or 'rotate' / 'random')")
     args = parser.parse_args()
     settings = Settings.from_environment(require_telegram=not args.dry_run)
-    return publish_one(settings, dry_run=args.dry_run, manual_surah=args.surah, manual_ayah=args.ayah)
+    return publish_one(
+        settings,
+        dry_run=args.dry_run,
+        manual_surah=args.surah,
+        manual_ayah=args.ayah,
+        reciter_override=args.reciter,
+    )
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ class Settings:
     reciters_path: Path = ROOT / "config" / "reciters.json"
     state_path: Path = ROOT / "data" / "state.json"
     output_dir: Path = ROOT / "build"
+    reciter_pool: tuple[str, ...] = ()
 
     @classmethod
     def from_environment(cls, require_telegram: bool = True) -> "Settings":
@@ -36,7 +37,9 @@ class Settings:
             raise ValueError(
                 "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in GitHub Secrets or .env."
             )
-        reciter_id = os.getenv("RECITER_ID", "alafasy_128").strip()
+        reciter_id = os.getenv("RECITER_ID", "rotate").strip() or "rotate"
+        raw_pool = os.getenv("RECITER_POOL", "").strip()
+        reciter_pool = tuple(item.strip() for item in raw_pool.split(",") if item.strip())
         settings = cls(
             bot_token=token,
             chat_id=chat_id,
@@ -50,6 +53,7 @@ class Settings:
             reciters_path=Path(os.getenv("RECITERS_PATH", str(ROOT / "config" / "reciters.json"))),
             state_path=Path(os.getenv("STATE_PATH", str(ROOT / "data" / "state.json"))),
             output_dir=Path(os.getenv("OUTPUT_DIR", str(ROOT / "build"))),
+            reciter_pool=reciter_pool,
         )
         return settings
 

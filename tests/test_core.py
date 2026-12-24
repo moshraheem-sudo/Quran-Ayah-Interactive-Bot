@@ -6,7 +6,8 @@ from PIL import Image
 
 from bot.card import generate_ayah_card
 from bot.config import load_reciters
-from bot.publisher import advance_cursor
+import random
+from bot.publisher import advance_cursor, build_rotation_pool, next_reciter_after, select_reciter_candidates
 from bot.quran_api import Ayah, build_ayah_audio_url, build_api_ayah_url, parse_ayah_payload
 
 
@@ -53,6 +54,48 @@ class QuranPublisherTests(unittest.TestCase):
         self.assertIn("alafasy_128", catalog)
         self.assertIn("husary_128", catalog)
         self.assertTrue(catalog["alafasy_128"]["baseUrl"].startswith("https://everyayah.com/data/"))
+
+    def test_rotation_pool_spaces_duplicate_reciter_styles(self):
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        pool = build_rotation_pool(catalog)
+        self.assertEqual(len(pool), len(catalog))
+        idx_a = pool.index("husary_128")
+        idx_b = pool.index("husary_muallim_128")
+        self.assertGreater(abs(idx_a - idx_b), 1)
+
+    def test_rotation_advances_without_repeating_last_reciter(self):
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        state = {"last_published": {"reciter_id": "alafasy_128"}}
+        candidates, is_rotating = select_reciter_candidates(catalog, "rotate", state)
+        self.assertTrue(is_rotating)
+        self.assertNotEqual(candidates[0], "alafasy_128")
+        self.assertEqual(candidates[-1], "alafasy_128")
+        pool = build_rotation_pool(catalog)
+        next_id = next_reciter_after(pool, candidates[0])
+        self.assertNotEqual(next_id, candidates[0])
+
+    def test_rotation_honors_saved_next_reciter_and_pool_filter(self):
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        state = {"next_reciter_id": "fares_abbad_64", "last_published": {"reciter_id": "abdulbasit_murattal_192"}}
+        pool_filter = ("abdulbasit_murattal_192", "fares_abbad_64", "maher_almuaiqly_128")
+        candidates, is_rotating = select_reciter_candidates(catalog, "rotate", state, pool_ids=pool_filter)
+        self.assertTrue(is_rotating)
+        self.assertEqual(candidates[0], "fares_abbad_64")
+        self.assertEqual(set(candidates), set(pool_filter))
+
+    def test_random_mode_avoids_repeating_previous_reciter_first(self):
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        state = {"last_published": {"reciter_id": "abdulbasit_murattal_192"}}
+        candidates, is_rotating = select_reciter_candidates(catalog, "random", state, rng=random.Random(42))
+        self.assertTrue(is_rotating)
+        self.assertNotEqual(candidates[0], "abdulbasit_murattal_192")
+        self.assertEqual(candidates[-1], "abdulbasit_murattal_192")
+
+    def test_pinned_reciter_id_returns_single_candidate(self):
+        catalog = load_reciters(Path(__file__).resolve().parents[1] / "config" / "reciters.json")
+        candidates, is_rotating = select_reciter_candidates(catalog, "fares_abbad_64", {})
+        self.assertFalse(is_rotating)
+        self.assertEqual(candidates, ["fares_abbad_64"])
 
     def test_long_ayah_card_is_generated_without_exceeding_canvas(self):
         long_text = " ".join(["يَا أَيُّهَا الَّذِينَ آمَنُوا"] * 90)

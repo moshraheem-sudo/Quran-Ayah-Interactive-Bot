@@ -31,7 +31,9 @@
    | `TELEGRAM_BOT_TOKEN` | رمز البوت من BotFather |
    | `TELEGRAM_CHAT_ID` | `@ChannelUsername` للقناة العامة، أو المعرّف الرقمي `-100...` للقناة الخاصة |
 
-3. (اختياري) من **Settings → Secrets and variables → Actions → Variables** أضف `RECITER_ID` لتغيير القارئ. الافتراضي `alafasy_128`.
+3. (اختياري) من **Settings → Secrets and variables → Actions → Variables** يمكنك ضبط:
+   - `RECITER_ID`: الافتراضي **`rotate`** للتنويع التلقائي بين جميع القرّاء الـ 15 بدون تكرار قارئ مرتين متتاليتين (مع المباعدة تلقائياً بين روايتي الحصري). كما يدعم **`random`** (عشوائي بدون تكرار متتالي) أو تثبيت معرّف قارئ محدد مثل `abdulbasit_murattal_192`.
+   - `RECITER_POOL`: (اختياري) قائمة معرّفات مفصولة بفاصلة لتحديد قرّاء معينين فقط للتنويع بينهم.
 4. صلاحية **Read and write permissions** مفعّلة في **Settings → Actions → General → Workflow permissions** حتى يحفظ GitHub Actions موضع الآية في `data/state.json`.
 5. افتح **Actions → Publish Quran Ayah to Telegram → Run workflow** لتجربة أول نشر (يمكن تفعيل خيار `dry_run` للتجربة بدون إرسال إلى تيليغرام). بعد إضافة أسرار تيليغرام سيعمل تلقائياً كل 10 دقائق.
 
@@ -39,13 +41,14 @@
 
 ## القرّاء المتاحون
 
-راجع `config/reciters.json`. بعض المعرّفات:
+راجع `config/reciters.json` (جميعهم 15 قارئاً مفعّلين في وضع التنويع التلقائي `rotate`). أمثلة على المعرّفات:
 
-- `alafasy_128` — مشاري بن راشد العفاسي (الافتراضي)
-- `husary_128` — محمود خليل الحصري
-- `husary_muallim_128` — الحصري، المصحف المعلم
+- `alafasy_128` — مشاري بن راشد العفاسي
+- `husary_128` — محمود خليل الحصري (المرتل)
+- `husary_muallim_128` — الحصري (المصحف المعلم)
 - `abdulbasit_murattal_192` — عبد الباسط عبد الصمد
 - `minshawi_murattal_128` — محمد صديق المنشاوي
+- `fares_abbad_64` — فارس عباد
 - `maher_almuaiqly_128` — ماهر المعيقلي
 
 ## التشغيل محلياً
