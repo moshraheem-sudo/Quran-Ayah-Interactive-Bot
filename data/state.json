@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 55,
-    "ayah": 15
+    "surah": 36,
+    "ayah": 37
   },
-  "published_count": 66,
+  "published_count": 76,
   "last_published": {
-    "global_number": 4915,
-    "surah": 55,
-    "ayah": 14,
-    "surah_name": "سُورَةُ الرَّحۡمَٰن",
-    "reciter_id": "abdurrahman_sudais_192",
-    "reciter_name": "عبدالرحمن السديس",
+    "global_number": 3741,
+    "surah": 36,
+    "ayah": 36,
+    "surah_name": "سُورَةُ يسٓ",
+    "reciter_id": "saad_ghamdi_40",
+    "reciter_name": "سعد الغامدي",
     "theme": "amber",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/055014.mp3",
+    "audio_url": "https://everyayah.com/data/Ghamadi_40kbps/036036.mp3",
     "message_ids": {
-      "photo_message_id": 132,
-      "text_message_id": 132,
-      "audio_message_id": 133
+      "photo_message_id": 152,
+      "text_message_id": 152,
+      "audio_message_id": 153
     },
-    "published_at_utc": "2026-12-24T21:41:38Z"
+    "published_at_utc": "2026-12-24T21:51:28Z"
   },
   "next_theme_index": 6,
-  "next_reciter_id": "saood_shuraym_128",
-  "varied_position": 66,
+  "next_reciter_id": "maher_almuaiqly_128",
+  "varied_position": 76,
   "cycle": 1
 }
