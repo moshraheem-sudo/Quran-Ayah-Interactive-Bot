@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 6,
-    "ayah": 8
+    "surah": 27,
+    "ayah": 15
   },
-  "published_count": 1599,
+  "published_count": 1600,
   "last_published": {
-    "global_number": 796,
-    "surah": 6,
-    "ayah": 7,
-    "surah_name": "سُورَةُ الأَنۡعَامِ",
+    "global_number": 3173,
+    "surah": 27,
+    "ayah": 14,
+    "surah_name": "سُورَةُ النَّمۡلِ",
     "reciter_id": "minshawi_murattal_128",
     "reciter_name": "محمد صديق المنشاوي",
-    "theme": "indigo",
+    "theme": "slate",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/006007.mp3",
+    "audio_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/027014.mp3",
     "message_ids": {
-      "photo_message_id": 3199,
-      "text_message_id": 3199,
-      "audio_message_id": 3200
+      "photo_message_id": 3201,
+      "text_message_id": 3201,
+      "audio_message_id": 3202
     },
-    "published_at_utc": "2026-12-25T21:50:38Z"
+    "published_at_utc": "2026-12-25T22:00:55Z"
   },
-  "next_theme_index": 9,
+  "next_theme_index": 0,
   "next_reciter_id": "mustafa_ismail_128",
-  "varied_position": 1599,
+  "varied_position": 1600,
   "cycle": 1
 }
