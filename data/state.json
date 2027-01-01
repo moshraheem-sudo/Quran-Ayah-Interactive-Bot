@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "next": {
-    "surah": 77,
-    "ayah": 36
+    "surah": 14,
+    "ayah": 49
   },
-  "published_count": 11641,
+  "published_count": 11642,
   "last_published": {
-    "global_number": 5657,
-    "surah": 77,
-    "ayah": 35,
-    "surah_name": "سُورَةُ المُرۡسَلَاتِ",
-    "reciter_id": "ali_jaber_64",
-    "reciter_name": "علي جابر",
-    "theme": "emerald",
+    "global_number": 1798,
+    "surah": 14,
+    "ayah": 48,
+    "surah_name": "سُورَةُ إِبۡرَاهِيمَ",
+    "reciter_id": "minshawi_murattal_128",
+    "reciter_name": "محمد صديق المنشاوي",
+    "theme": "sapphire",
     "order_mode": "varied",
-    "audio_url": "https://everyayah.com/data/Ali_Jaber_64kbps/077035.mp3",
+    "audio_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/014048.mp3",
     "message_ids": {
-      "photo_message_id": 23575,
-      "text_message_id": 23575,
-      "audio_message_id": 23576
+      "photo_message_id": 23577,
+      "text_message_id": 23577,
+      "audio_message_id": 23578
     },
-    "published_at_utc": "2027-01-01T15:52:28Z"
+    "published_at_utc": "2027-01-01T16:01:24Z"
   },
-  "next_theme_index": 1,
+  "next_theme_index": 2,
   "next_reciter_id": "mustafa_ismail_128",
-  "varied_position": 11641,
+  "varied_position": 11642,
   "cycle": 2
 }
